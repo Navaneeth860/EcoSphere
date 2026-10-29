@@ -1,6 +1,12 @@
 import 'dotenv/config';
+import dns from 'dns';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+
+// Force Node.js on Windows to prioritize IPv4 DNS lookups (prevents ENOTFOUND on Supabase pooler)
+try {
+  dns.setDefaultResultOrder('ipv4first');
+} catch (e) {}
 
 const { Pool } = pg;
 

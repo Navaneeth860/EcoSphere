@@ -1,4 +1,9 @@
 import 'dotenv/config';
+import dns from 'dns';
+try {
+  dns.setDefaultResultOrder('ipv4first');
+} catch (e) {}
+
 import express from 'express';
 import cors from 'cors';
 import { pool, db, checkDatabaseHealth } from './db/index.js';

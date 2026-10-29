@@ -8,13 +8,24 @@ import {
   Download,
   AlertCircle,
   Train,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Database,
+  RefreshCw,
+  CheckCircle2
 } from 'lucide-react';
 import { useCarbon } from '../context/CarbonContext';
 import { calculateActivityEmission, INDIA_EMISSION_FACTORS } from '../services/carbonEngine';
 
 export default function ActivitiesPage() {
-  const { activities, addActivity, updateActivity, deleteActivity } = useCarbon();
+  const { 
+    activities, 
+    addActivity, 
+    updateActivity, 
+    deleteActivity,
+    isSyncing,
+    dbConnected,
+    refreshFromDb
+  } = useCarbon();
 
   // Search and filter
   const [searchTerm, setSearchTerm] = useState('');
@@ -158,6 +169,49 @@ export default function ActivitiesPage() {
         </div>
       </div>
 
+      {/* Cloud Database Sync Status Banner */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '0.75rem 1.25rem',
+        marginBottom: '1.5rem',
+        borderRadius: '0.75rem',
+        backgroundColor: dbConnected ? '#f0fdf4' : '#eff6ff',
+        border: `1px solid ${dbConnected ? '#bbf7d0' : '#bfdbfe'}`
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <Database size={18} color={dbConnected ? '#16a34a' : '#2563eb'} />
+          <span style={{ fontSize: '0.875rem', color: dbConnected ? '#166534' : '#1e40af', fontWeight: 500 }}>
+            {dbConnected
+              ? '⚡ Cloud Sync Active: Activities are securely saved and synced to PostgreSQL on Supabase.'
+              : '💾 Local Mode: Seamless local caching active. Sign in to synchronize with Supabase Cloud.'}
+          </span>
+          {isSyncing && (
+            <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+              <RefreshCw size={12} className="spin" /> Syncing...
+            </span>
+          )}
+        </div>
+        <button 
+          onClick={refreshFromDb}
+          disabled={isSyncing}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.375rem',
+            background: 'transparent',
+            border: 'none',
+            fontSize: '0.8125rem',
+            color: '#059669',
+            fontWeight: 600,
+            cursor: 'pointer'
+          }}
+        >
+          <RefreshCw size={14} /> Refresh
+        </button>
+      </div>
+
       {/* Filter and Search Bar */}
       <div className="card" style={{ padding: '1.25rem', marginBottom: '1.5rem' }}>
         <div style={{
@@ -253,7 +307,12 @@ export default function ActivitiesPage() {
                       </span>
                     </td>
                     <td style={{ padding: '1rem 1.25rem', color: '#64748b' }}>
-                      {act.date}
+                      <div>{act.date}</div>
+                      {typeof act.id === 'string' && (act.id.length > 25 || act.isCloudSynced) ? (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.6875rem', color: '#16a34a', marginTop: '2px' }}>
+                          <CheckCircle2 size={11} /> Cloud Synced
+                        </div>
+                      ) : null}
                     </td>
                     <td style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>
                       <div style={{ display: 'inline-flex', gap: '0.5rem' }}>

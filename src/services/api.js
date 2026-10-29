@@ -47,6 +47,31 @@ export const api = {
     me: () => request('/auth/me', {
       method: 'GET'
     })
+  },
+  activities: {
+    getAll: () => request('/activities', {
+      method: 'GET'
+    }),
+    create: (activityData) => request('/activities', {
+      method: 'POST',
+      body: JSON.stringify(activityData)
+    }),
+    update: (id, activityData) => request(`/activities/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(activityData)
+    }),
+    delete: (id) => request(`/activities/${id}`, {
+      method: 'DELETE'
+    })
+  },
+  onboarding: {
+    get: () => request('/onboarding', {
+      method: 'GET'
+    }),
+    save: (profileData) => request('/onboarding', {
+      method: 'POST',
+      body: JSON.stringify(profileData)
+    })
   }
 };
 

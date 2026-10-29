@@ -1,0 +1,279 @@
+import { db } from '../db/index.js';
+import { activities, emissionFactors } from '../db/schema.js';
+import { eq, and, desc } from 'drizzle-orm';
+
+/**
+ * Fallback factor lookup table for standard Indian transport & lifestyle activities
+ */
+const DEFAULT_FACTORS = {
+  transport: {
+    walking: 0.0,
+    bicycle: 0.0,
+    ev_scooter: 0.012,
+    metro: 0.0125,
+    bus_city: 0.015161,
+    scooter_petrol: 0.0368,
+    bike_100cc: 0.0358,
+    bike_150cc: 0.0458,
+    bike_bullet: 0.0597,
+    auto_cng: 0.10768,
+    auto_petrol: 0.1135,
+    car_hatchback_petrol: 0.127,
+    car_sedan_petrol: 0.153,
+    car_cab_shared: 0.065
+  },
+  energy: {
+    hostel_room: 0.708,
+    hostel_ac_room: 0.708,
+    pg_sharing: 0.708,
+    independent_flat: 0.708,
+    rooftop_solar: 0.045
+  },
+  food: {
+    pure_veg: 1.7,
+    jain_veg: 1.5,
+    vegan_indian: 1.25,
+    occasional_nonveg: 2.8,
+    regular_nonveg: 4.6
+  },
+  shopping: {
+    clothing_desi: 7.5,
+    thrift_clothes: 0.8,
+    books_photocopy: 1.0,
+    electronics: 68.0
+  },
+  waste: {
+    segregated_recycling: 0.1,
+    mixed_waste_landfill: 1.8,
+    compost_wet_waste: 0.05
+  }
+};
+
+/**
+ * GET /api/v1/activities
+ * List all activities logged by the authenticated user
+ */
+export async function getActivities(req, res, next) {
+  try {
+    const userId = req.user.id;
+    const userActivities = await db
+      .select()
+      .from(activities)
+      .where(eq(activities.userId, userId))
+      .orderBy(desc(activities.activityDate), desc(activities.createdAt));
+
+    // Map rows to convenient client format
+    const formatted = userActivities.map(act => ({
+      id: act.id,
+      category: act.category,
+      subtype: act.subtype,
+      label: act.label,
+      quantity: parseFloat(act.quantity),
+      unit: act.unit,
+      co2Kg: parseFloat(act.co2Kg),
+      factorValueApplied: parseFloat(act.factorValueApplied),
+      date: act.activityDate,
+      note: act.note || '',
+      createdAt: act.createdAt
+    }));
+
+    res.json({
+      success: true,
+      count: formatted.length,
+      data: formatted
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * POST /api/v1/activities
+ * Log a new carbon activity for the authenticated user
+ */
+export async function createActivity(req, res, next) {
+  try {
+    const userId = req.user.id;
+    const { category, subtype, label, quantity, unit, activityDate, note } = req.body;
+
+    // 1. Determine emission factor and compute co2Kg
+    let factorVal = DEFAULT_FACTORS[category]?.[subtype];
+    let factorId = null;
+
+    try {
+      const dbFactors = await db
+        .select()
+        .from(emissionFactors)
+        .where(and(
+          eq(emissionFactors.category, category),
+          eq(emissionFactors.subtype, subtype)
+        ))
+        .limit(1);
+
+      if (dbFactors.length > 0) {
+        factorVal = parseFloat(dbFactors[0].factorValue);
+        factorId = dbFactors[0].id;
+      }
+    } catch (e) {
+      // Fallback to in-memory dictionary if query fails
+    }
+
+    if (factorVal === undefined || factorVal === null) {
+      factorVal = req.body.factorValueApplied !== undefined ? parseFloat(req.body.factorValueApplied) : 0.045;
+    }
+
+    const qtyNum = parseFloat(quantity);
+    const co2Kg = req.body.co2Kg !== undefined 
+      ? parseFloat(req.body.co2Kg)
+      : parseFloat((qtyNum * factorVal).toFixed(3));
+
+    // 2. Insert into PostgreSQL
+    const [newActivity] = await db.insert(activities).values({
+      userId,
+      category,
+      subtype: subtype || 'general',
+      label: label || `${category} activity`,
+      quantity: qtyNum.toFixed(2),
+      unit: unit || 'units',
+      co2Kg: co2Kg.toFixed(3),
+      factorValueApplied: factorVal.toFixed(6),
+      emissionFactorId: factorId,
+      activityDate: activityDate || new Date().toISOString().split('T')[0],
+      note: note || ''
+    }).returning();
+
+    res.status(201).json({
+      success: true,
+      message: 'Carbon activity logged successfully in Supabase PostgreSQL!',
+      data: {
+        id: newActivity.id,
+        category: newActivity.category,
+        subtype: newActivity.subtype,
+        label: newActivity.label,
+        quantity: parseFloat(newActivity.quantity),
+        unit: newActivity.unit,
+        co2Kg: parseFloat(newActivity.co2Kg),
+        factorValueApplied: parseFloat(newActivity.factorValueApplied),
+        date: newActivity.activityDate,
+        note: newActivity.note || '',
+        createdAt: newActivity.createdAt
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * PUT /api/v1/activities/:id
+ * Update an existing activity owned by the authenticated user
+ */
+export async function updateActivity(req, res, next) {
+  try {
+    const userId = req.user.id;
+    const { id } = req.params;
+    const { category, subtype, label, quantity, unit, activityDate, note } = req.body;
+
+    // Check ownership
+    const existing = await db
+      .select()
+      .from(activities)
+      .where(and(eq(activities.id, id), eq(activities.userId, userId)))
+      .limit(1);
+
+    if (existing.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: {
+          code: 'ACTIVITY_NOT_FOUND',
+          message: 'Activity not found or you do not have permission to modify it.'
+        }
+      });
+    }
+
+    const current = existing[0];
+    const cat = category || current.category;
+    const sub = subtype || current.subtype;
+    const qtyNum = quantity !== undefined ? parseFloat(quantity) : parseFloat(current.quantity);
+
+    let factorVal = DEFAULT_FACTORS[cat]?.[sub] ?? parseFloat(current.factorValueApplied);
+    const co2Kg = parseFloat((qtyNum * factorVal).toFixed(3));
+
+    const [updated] = await db
+      .update(activities)
+      .set({
+        category: cat,
+        subtype: sub,
+        label: label !== undefined ? label : current.label,
+        quantity: qtyNum.toFixed(2),
+        unit: unit !== undefined ? unit : current.unit,
+        co2Kg: co2Kg.toFixed(3),
+        factorValueApplied: factorVal.toFixed(6),
+        activityDate: activityDate || current.activityDate,
+        note: note !== undefined ? note : current.note,
+        updatedAt: new Date()
+      })
+      .where(and(eq(activities.id, id), eq(activities.userId, userId)))
+      .returning();
+
+    res.json({
+      success: true,
+      message: 'Activity updated successfully',
+      data: {
+        id: updated.id,
+        category: updated.category,
+        subtype: updated.subtype,
+        label: updated.label,
+        quantity: parseFloat(updated.quantity),
+        unit: updated.unit,
+        co2Kg: parseFloat(updated.co2Kg),
+        factorValueApplied: parseFloat(updated.factorValueApplied),
+        date: updated.activityDate,
+        note: updated.note || '',
+        createdAt: updated.createdAt
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * DELETE /api/v1/activities/:id
+ * Remove an activity owned by the authenticated user
+ */
+export async function deleteActivity(req, res, next) {
+  try {
+    const userId = req.user.id;
+    const { id } = req.params;
+
+    const existing = await db
+      .select()
+      .from(activities)
+      .where(and(eq(activities.id, id), eq(activities.userId, userId)))
+      .limit(1);
+
+    if (existing.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: {
+          code: 'ACTIVITY_NOT_FOUND',
+          message: 'Activity not found or you do not have permission to delete it.'
+        }
+      });
+    }
+
+    await db
+      .delete(activities)
+      .where(and(eq(activities.id, id), eq(activities.userId, userId)));
+
+    res.json({
+      success: true,
+      message: 'Activity deleted successfully',
+      id
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+

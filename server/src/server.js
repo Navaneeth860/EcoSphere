@@ -10,6 +10,8 @@ import { pool, db, checkDatabaseHealth } from './db/index.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { emissionFactors } from './db/schema.js';
 import authRoutes from './routes/authRoutes.js';
+import activityRoutes from './routes/activityRoutes.js';
+import onboardingRoutes from './routes/onboardingRoutes.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -138,8 +140,10 @@ app.get('/api/emission-factors', async (req, res, next) => {
   }
 });
 
-// Mount V1 Auth Routes
+// Mount V1 Routes
 app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/activities', activityRoutes);
+app.use('/api/v1/onboarding', onboardingRoutes);
 
 // Centralized Error Handling Middleware
 app.use(errorHandler);

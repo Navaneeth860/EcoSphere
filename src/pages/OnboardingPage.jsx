@@ -15,11 +15,12 @@ import {
 } from 'lucide-react';
 import { useCarbon } from '../context/CarbonContext';
 import { useAuth } from '../context/AuthContext';
+import api from '../services/api';
 import confetti from 'canvas-confetti';
 
 export default function OnboardingPage() {
   const { setOnboardingData } = useCarbon();
-  const { completeOnboarding } = useAuth();
+  const { currentUser, completeOnboarding } = useAuth();
   const navigate = useNavigate();
 
   const [step, setStep] = useState(1);
@@ -43,11 +44,19 @@ export default function OnboardingPage() {
     setFormData(prev => ({ ...prev, [key]: value }));
   };
 
-  const handleFinish = (e) => {
+  const handleFinish = async (e) => {
     e.preventDefault();
     setOnboardingData(formData);
     completeOnboarding();
     
+    if (currentUser?.id) {
+      try {
+        await api.onboarding.save(formData);
+      } catch (err) {
+        console.warn('Could not sync onboarding to cloud:', err.message);
+      }
+    }
+
     try {
       confetti({
         particleCount: 90,

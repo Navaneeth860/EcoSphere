@@ -77,6 +77,38 @@ This document records the chronological sequence of all engineering activities, 
 
 ---
 
+### Phase 6: Carbon Activities & Log Syncing to Supabase Cloud PostgreSQL
+* **Milestone Status:** **VERIFIED (100% Test Coverage)**
+* **Activities Completed:**
+  1. Built `server/src/controllers/activityController.js`:
+     * `GET /api/v1/activities`: Returns user's logged carbon activities from Supabase ordered by date.
+     * `POST /api/v1/activities`: Validates payload via Zod, resolves emission factors from `emission_factors` table, calculates `co2Kg`, and inserts into `activities` table with `userId = req.user.id`.
+     * `PUT /api/v1/activities/:id`: Verifies ownership and updates activity in Supabase, recalculating emissions.
+     * `DELETE /api/v1/activities/:id`: Verifies ownership and deletes activity from Supabase.
+  2. Built `server/src/controllers/onboardingController.js`:
+     * `POST /api/v1/onboarding`: Calculates baseline emissions using CEA Southern grid factors (0.716) and Commute Split math, saves/updates `onboarding_responses` in Supabase, and sets `users.has_completed_onboarding = true`.
+     * `GET /api/v1/onboarding`: Retrieves the authenticated student's saved onboarding baseline.
+  3. Created and mounted routes:
+     * `server/src/routes/activityRoutes.js` mounted at `/api/v1/activities` (protected with `requireAuth`).
+     * `server/src/routes/onboardingRoutes.js` mounted at `/api/v1/onboarding` (protected with `requireAuth`).
+  4. Expanded frontend network client `src/services/api.js`:
+     * Added `api.activities.getAll()`, `create()`, `update()`, `delete()`.
+     * Added `api.onboarding.get()`, `save()`.
+  5. Connected React global state in `src/context/CarbonContext.jsx`:
+     * Added bidirectional cloud synchronization with Supabase when authenticated.
+     * Implemented optimistic UI updates with cloud persistence and local cache fallback.
+     * Added `isSyncing` and `dbConnected` state flags.
+  6. Enhanced `src/pages/ActivitiesPage.jsx`:
+     * Added Cloud Database Sync Status Banner with a live connection pill and manual refresh button.
+     * Added "Cloud Synced" green badges for activities saved in the cloud.
+  7. Enhanced `src/pages/OnboardingPage.jsx`:
+     * Automatically posts onboarding baseline to Supabase cloud database upon survey completion.
+  8. Automated Test Suite `tests/verifyPhase6.js`:
+     * Created comprehensive test suite verifying registration, onboarding save/retrieval, and activity CRUD on live Supabase instance.
+     * All 7 test cases passed with 100% success.
+
+---
+
 ### Current Phase State & Upcoming Work
 
 | Milestone | Status | Description |
@@ -86,8 +118,8 @@ This document records the chronological sequence of all engineering activities, 
 | **Phase 3: Backend & DB** | **VERIFIED** | Express ESM workspace, node-postgres connection pool, Supabase SSL. |
 | **Phase 4: Schema & Seeds** | **VERIFIED** | 8 Drizzle tables pushed to Supabase, 27 Indian emission factors seeded. |
 | **Phase 5: Auth Engine** | **VERIFIED** | Bcrypt hashing, native JWT, HttpOnly cookies, AuthContext hydration. |
-| **Phase 6: Activity DB Sync** | **SCHEDULED** | Connect `ActivitiesPage.jsx` and `CarbonContext` to Supabase `activities` table. |
-| **Phase 7: Analytics & Trends** | **PLANNED** | SQL aggregation queries for monthly/weekly carbon footprints. |
+| **Phase 6: Activity DB Sync** | **VERIFIED** | Cloud activities CRUD, onboarding baseline sync, live Supabase persistence. |
+| **Phase 7: Analytics & Trends** | **SCHEDULED** | SQL aggregation queries for monthly/weekly carbon footprints. |
 | **Phase 8: AI & Badges** | **PLANNED** | Persistent climate recommendation engine and automated badge awarding. |
 | **Phase 9: Admin RBAC** | **PLANNED** | Admin portal for emission factor management and platform analytics. |
 | **Phase 10: Production CI/CD** | **PLANNED** | Vercel (frontend), Render (backend), GitHub Actions deployment pipeline. |

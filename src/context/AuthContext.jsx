@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { INITIAL_USER, getStoredData, setStoredData } from '../services/storageService';
+import api from '../services/api';
 
 const AuthContext = createContext(null);
 
@@ -7,58 +8,104 @@ export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(() => {
     return getStoredData('user', INITIAL_USER);
   });
+  const [loading, setLoading] = useState(true);
+
+  // Validate session on mount with backend
+  useEffect(() => {
+    let isMounted = true;
+
+    async function checkSession() {
+      try {
+        const res = await api.auth.me();
+        if (isMounted && res.success && res.user) {
+          setCurrentUser(res.user);
+          setStoredData('user', res.user);
+        }
+      } catch (err) {
+        // Not authenticated or server offline - keep cached or initial fallback
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    }
+
+    checkSession();
+    return () => { isMounted = false; };
+  }, []);
 
   useEffect(() => {
-    setStoredData('user', currentUser);
+    if (currentUser) {
+      setStoredData('user', currentUser);
+    } else {
+      localStorage.removeItem('ecosphere_user');
+    }
   }, [currentUser]);
 
-  const login = (email, password, role = 'student') => {
-    const user = {
-      id: role === 'admin' ? 'adm_01' : 'usr_01',
-      name: role === 'admin' ? 'Dr. H.S. Jagadeesh (Dean of Campus Development & Sustainability, BMSCE)' : 'Chetan Rao',
-      email: email || (role === 'admin' ? 'sustainability.dean@bmsce.ac.in' : 'chetan.rao.cs23@bmsce.ac.in'),
-      role: role,
-      university: 'B.M.S. College of Engineering (BMSCE), Basavanagudi, Bengaluru',
-      major: role === 'admin' ? 'Professor & Dean of Green Campus' : 'B.E. Computer Science & Engineering (Batch 2026)',
-      joinedDate: '2024-08-01',
-      avatarUrl: role === 'admin' 
-        ? 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=150&q=80'
-        : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-      hasCompletedOnboarding: true
-    };
-    setCurrentUser(user);
-    return user;
+  const login = async (email, password) => {
+    try {
+      const res = await api.auth.login(email, password);
+      if (res.success && res.user) {
+        setCurrentUser(res.user);
+        setStoredData('user', res.user);
+        return res.user;
+      }
+      throw new Error('Login failed');
+    } catch (err) {
+      // Offline fallback: if backend is unreachable, check demo credentials
+      if (err.message?.includes('Failed to fetch') || err.message?.includes('NetworkError')) {
+        const isDemoStudent = email === 'chetan.rao.cs23@bmsce.ac.in';
+        const isDemoAdmin = email === 'sustainability.dean@bmsce.ac.in';
+        if (isDemoStudent || isDemoAdmin) {
+          const fallbackUser = isDemoAdmin
+            ? { ...INITIAL_USER, id: 'adm_01', role: 'admin', name: 'Dr. H.S. Jagadeesh', email }
+            : INITIAL_USER;
+          setCurrentUser(fallbackUser);
+          return fallbackUser;
+        }
+      }
+      throw err;
+    }
   };
 
-  const register = (name, email, password, role = 'student') => {
-    const newUser = {
-      id: `usr_${Date.now()}`,
-      name,
-      email,
-      role,
-      university: 'B.M.S. College of Engineering (BMSCE), Basavanagudi, Bengaluru',
-      major: 'First Year Engineering (Autonomous)',
-      joinedDate: new Date().toISOString().split('T')[0],
-      avatarUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80',
-      hasCompletedOnboarding: false
-    };
-    setCurrentUser(newUser);
-    return newUser;
+  const register = async (name, email, password, role = 'student') => {
+    try {
+      const res = await api.auth.register({
+        name,
+        email,
+        password,
+        role,
+        university: 'B.M.S. College of Engineering (BMSCE), Basavanagudi, Bengaluru',
+        major: 'B.E. Computer Science & Engineering'
+      });
+      if (res.success && res.user) {
+        setCurrentUser(res.user);
+        setStoredData('user', res.user);
+        return res.user;
+      }
+      throw new Error('Registration failed');
+    } catch (err) {
+      throw err;
+    }
   };
 
-  const logout = () => {
-    setCurrentUser(null);
+  const logout = async () => {
+    try {
+      await api.auth.logout().catch(() => {});
+    } finally {
+      setCurrentUser(null);
+      localStorage.removeItem('ecosphere_user');
+    }
   };
 
   const completeOnboarding = () => {
     if (currentUser) {
       const updated = { ...currentUser, hasCompletedOnboarding: true };
       setCurrentUser(updated);
+      setStoredData('user', updated);
     }
   };
 
   return (
-    <AuthContext.Provider value={{ currentUser, login, register, logout, completeOnboarding }}>
+    <AuthContext.Provider value={{ currentUser, loading, login, register, logout, completeOnboarding }}>
       {children}
     </AuthContext.Provider>
   );

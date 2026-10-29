@@ -9,13 +9,23 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [university, setUniversity] = useState('B.M.S. College of Engineering (BMSCE), Bengaluru');
   const [role, setRole] = useState('student');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const { register } = useAuth();
   const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    register(name, email, password, role);
-    navigate('/onboarding');
+    setError('');
+    setSubmitting(true);
+    try {
+      await register(name, email, password, role);
+      navigate('/onboarding');
+    } catch (err) {
+      setError(err.message || 'Registration failed. Please check your inputs.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -50,6 +60,20 @@ export default function RegisterPage() {
             B.M.S. College of Engineering (BMSCE), Basavanagudi
           </p>
         </div>
+
+        {error && (
+          <div style={{
+            backgroundColor: '#fee2e2',
+            color: '#b91c1c',
+            padding: '0.75rem',
+            borderRadius: '0.5rem',
+            fontSize: '0.875rem',
+            marginBottom: '1.25rem',
+            border: '1px solid #fecaca'
+          }}>
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
@@ -115,8 +139,8 @@ export default function RegisterPage() {
             </div>
           </div>
 
-          <button type="submit" className="btn-primary" style={{ width: '100%', padding: '0.75rem', marginTop: '0.75rem' }}>
-            Start BMSCE Baseline Survey <ArrowRight size={16} />
+          <button type="submit" disabled={submitting} className="btn-primary" style={{ width: '100%', padding: '0.75rem', marginTop: '0.75rem' }}>
+            {submitting ? 'Creating Account in Supabase...' : <>Start BMSCE Baseline Survey <ArrowRight size={16} /></>}
           </button>
         </form>
 

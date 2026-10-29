@@ -4,6 +4,7 @@ import cors from 'cors';
 import { pool, db, checkDatabaseHealth } from './db/index.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { emissionFactors } from './db/schema.js';
+import authRoutes from './routes/authRoutes.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -131,6 +132,9 @@ app.get('/api/emission-factors', async (req, res, next) => {
     next(err);
   }
 });
+
+// Mount V1 Auth Routes
+app.use('/api/v1/auth', authRoutes);
 
 // Centralized Error Handling Middleware
 app.use(errorHandler);

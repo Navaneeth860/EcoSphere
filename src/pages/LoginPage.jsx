@@ -8,27 +8,56 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('student');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email || !password) {
       setError('Please fill in both email and password');
       return;
     }
-    login(email, password, role);
-    navigate('/dashboard');
+    setError('');
+    setSubmitting(true);
+    try {
+      const user = await login(email, password);
+      if (user.role === 'admin') {
+        navigate('/admin');
+      } else {
+        navigate('/dashboard');
+      }
+    } catch (err) {
+      setError(err.message || 'Login failed. Please check your credentials.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleQuickDemoStudent = () => {
-    login('chetan.rao.cs23@bmsce.ac.in', 'demo123', 'student');
-    navigate('/dashboard');
+  const handleQuickDemoStudent = async () => {
+    setError('');
+    setSubmitting(true);
+    try {
+      await login('chetan.rao.cs23@bmsce.ac.in', 'demo123');
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err.message || 'Failed to authenticate Chetan Rao.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleQuickDemoAdmin = () => {
-    login('sustainability.dean@bmsce.ac.in', 'admin123', 'admin');
-    navigate('/admin');
+  const handleQuickDemoAdmin = async () => {
+    setError('');
+    setSubmitting(true);
+    try {
+      await login('sustainability.dean@bmsce.ac.in', 'admin123');
+      navigate('/admin');
+    } catch (err) {
+      setError(err.message || 'Failed to authenticate Campus Admin.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -144,8 +173,8 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <button type="submit" className="btn-primary" style={{ width: '100%', padding: '0.75rem', marginTop: '0.5rem' }}>
-            Sign In <ArrowRight size={16} />
+          <button type="submit" disabled={submitting} className="btn-primary" style={{ width: '100%', padding: '0.75rem', marginTop: '0.5rem' }}>
+            {submitting ? 'Verifying with Supabase...' : <>Sign In <ArrowRight size={16} /></>}
           </button>
         </form>
 

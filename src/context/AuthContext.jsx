@@ -1,16 +1,52 @@
+/**
+ * ============================================================================
+ * FILE: src/context/AuthContext.jsx
+ * MODULE: Authentication Context & Session Management
+ * ============================================================================
+ * 
+ * DESCRIPTION:
+ *   This file provides global user authentication state across EcoSphere.
+ *   It manages registration, login, logout, session restoration via HttpOnly
+ *   cookies (`/api/v1/auth/me`), and onboarding completion status.
+ * 
+ * WHAT IS INSIDE THIS FILE:
+ *   - AuthContext & useAuth Hook
+ *   - AuthProvider Component:
+ *       * currentUser state (stores id, name, email, role, university, major)
+ *       * loading state (blocks rendering until initial session verification finishes)
+ *       * useEffect: Checks session on mount via api.auth.me()
+ *       * login(): Dispatches credentials to backend and updates session state
+ *       * register(): Registers a student in Supabase and updates session state
+ *       * logout(): Dispatches logout to clear HttpOnly cookie and resets local state
+ *       * completeOnboarding(): Flags hasCompletedOnboarding = true for user profile
+ * 
+ * WHERE TO EDIT IN THIS FILE:
+ *   - To modify initial guest/demo student defaults -> Edit INITIAL_USER in storageService.js.
+ *   - To modify session check on mount -> Edit checkSession() (lines 45-65).
+ *   - To modify registration default values (university, major) -> Edit register() (lines 105-125).
+ * ============================================================================
+ */
+
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { INITIAL_USER, getStoredData, setStoredData } from '../services/storageService';
 import api from '../services/api';
 
+// Create React Context instance
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+
+  // ============================================================================
+  // LOCAL COMPONENT STATE: USER SESSION & LOADING
+  // ============================================================================
   const [currentUser, setCurrentUser] = useState(() => {
     return getStoredData('user', INITIAL_USER);
   });
   const [loading, setLoading] = useState(true);
 
-  // Validate session on mount with backend
+  // ============================================================================
+  // EFFECT: VALIDATE SESSION ON MOUNT WITH BACKEND (COOKIE HYDRATION)
+  // ============================================================================
   useEffect(() => {
     let isMounted = true;
 
@@ -32,6 +68,7 @@ export function AuthProvider({ children }) {
     return () => { isMounted = false; };
   }, []);
 
+  // Sync state changes to browser localStorage cache
   useEffect(() => {
     if (currentUser) {
       setStoredData('user', currentUser);
@@ -40,6 +77,9 @@ export function AuthProvider({ children }) {
     }
   }, [currentUser]);
 
+  // ============================================================================
+  // METHOD: USER LOGIN
+  // ============================================================================
   const login = async (email, password) => {
     try {
       const res = await api.auth.login(email, password);
@@ -66,6 +106,9 @@ export function AuthProvider({ children }) {
     }
   };
 
+  // ============================================================================
+  // METHOD: USER REGISTRATION
+  // ============================================================================
   const register = async (name, email, password, role = 'student') => {
     try {
       const res = await api.auth.register({
@@ -87,6 +130,9 @@ export function AuthProvider({ children }) {
     }
   };
 
+  // ============================================================================
+  // METHOD: USER LOGOUT
+  // ============================================================================
   const logout = async () => {
     try {
       await api.auth.logout().catch(() => {});
@@ -96,6 +142,9 @@ export function AuthProvider({ children }) {
     }
   };
 
+  // ============================================================================
+  // METHOD: MARK ONBOARDING COMPLETED
+  // ============================================================================
   const completeOnboarding = () => {
     if (currentUser) {
       const updated = { ...currentUser, hasCompletedOnboarding: true };
@@ -111,6 +160,7 @@ export function AuthProvider({ children }) {
   );
 }
 
+// Custom hook to consume auth context
 export function useAuth() {
   return useContext(AuthContext);
 }

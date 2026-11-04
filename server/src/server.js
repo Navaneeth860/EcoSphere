@@ -1,5 +1,42 @@
+/**
+ * ============================================================================
+ * FILE: server/src/server.js
+ * MODULE: Express REST API Server & Lifecyle Entry Point
+ * ============================================================================
+ * 
+ * DESCRIPTION:
+ *   This is the primary backend application entry point for EcoSphere. It initializes
+ *   the Express HTTP server, configures CORS and JSON parsing, enforces IPv4-first
+ *   DNS lookup (required for Windows Supabase pooler compatibility), establishes
+ *   database health routes, mounts the v1 API routes, and attaches centralized
+ *   error handling.
+ * 
+ * WHAT IS INSIDE THIS FILE:
+ *   - IPv4-first DNS configuration (dns.setDefaultResultOrder)
+ *   - Express application instance initialization (app, PORT)
+ *   - CORS middleware configured for Vite frontend (http://localhost:5173)
+ *   - initDemoTable(): Ensures demo_activities table exists for live testing
+ *   - GET /api/health: Service and database connectivity health check
+ *   - GET /api/db-status: Supabase PostgreSQL connection pool metadata & roundtrip latency
+ *   - GET /api/demo-activities: Fetches recent simulated live transactions
+ *   - POST /api/demo-activities: Performs live SQL INSERT into Supabase demo table
+ *   - GET /api/emission-factors: Retrieves all 27 seeded official Indian emission factors
+ *   - Route Mounting: /api/v1/auth, /api/v1/activities, /api/v1/onboarding
+ *   - Centralized errorHandler middleware
+ * 
+ * WHERE TO EDIT IN THIS FILE:
+ *   - To change backend port -> Edit line 40 (PORT = process.env.PORT || 5000).
+ *   - To add new frontend origins to CORS -> Edit lines 45-50.
+ *   - To add new API route modules -> Import and mount under Section 4 (lines 160-175).
+ * ============================================================================
+ */
+
 import 'dotenv/config';
 import dns from 'dns';
+
+// ============================================================================
+// SYSTEM FIX: ENFORCE IPV4-FIRST DNS RESOLUTION (WINDOWS DUAL-STACK FIX)
+// ============================================================================
 try {
   dns.setDefaultResultOrder('ipv4first');
 } catch (e) {}
@@ -13,16 +50,22 @@ import authRoutes from './routes/authRoutes.js';
 import activityRoutes from './routes/activityRoutes.js';
 import onboardingRoutes from './routes/onboardingRoutes.js';
 
+// ============================================================================
+// SERVER INITIALIZATION & GLOBAL MIDDLEWARE
+// ============================================================================
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Enable Cross-Origin Resource Sharing with credentials for HttpOnly cookies
 app.use(cors({
   origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
   credentials: true
 }));
 app.use(express.json());
 
-// Initialize a live demo table in Supabase for real write/read demonstration
+// ============================================================================
+// DATABASE HELPER: ENSURE LIVE DEMO TABLE EXISTS IN SUPABASE
+// ============================================================================
 async function initDemoTable() {
   try {
     await pool.query(`
@@ -42,7 +85,14 @@ async function initDemoTable() {
   }
 }
 
-// 0. General Health endpoint
+// ============================================================================
+// SECTION 1: PUBLIC HEALTH & SYSTEM DIAGNOSTIC ENDPOINTS
+// ============================================================================
+
+/**
+ * GET /api/health
+ * Returns service status, environment, and live PostgreSQL connection verification.
+ */
 app.get('/api/health', async (req, res, next) => {
   try {
     const health = await checkDatabaseHealth();
@@ -57,7 +107,10 @@ app.get('/api/health', async (req, res, next) => {
   }
 });
 
-// 1. Live Database Health & Metadata
+/**
+ * GET /api/db-status
+ * Measures roundtrip database query latency and returns Supabase host metadata.
+ */
 app.get('/api/db-status', async (req, res, next) => {
   const start = Date.now();
   try {
@@ -82,7 +135,14 @@ app.get('/api/db-status', async (req, res, next) => {
   }
 });
 
-// 2. Fetch live records directly from Supabase
+// ============================================================================
+// SECTION 2: LIVE SIMULATION & DEMO ENDPOINTS
+// ============================================================================
+
+/**
+ * GET /api/demo-activities
+ * Fetches recent 20 live transactions from Supabase demo_activities table.
+ */
 app.get('/api/demo-activities', async (req, res, next) => {
   try {
     const result = await pool.query(
@@ -98,7 +158,10 @@ app.get('/api/demo-activities', async (req, res, next) => {
   }
 });
 
-// 3. Write real live transaction to Supabase
+/**
+ * POST /api/demo-activities
+ * Executes direct SQL INSERT into Supabase PostgreSQL demo table for verification.
+ */
 app.post('/api/demo-activities', async (req, res, next) => {
   const { studentName, actionName, category, co2Kg, sourceNote } = req.body;
   try {
@@ -126,7 +189,14 @@ app.post('/api/demo-activities', async (req, res, next) => {
   }
 });
 
-// 4. Fetch official Indian Emission Factors from Supabase
+// ============================================================================
+// SECTION 3: OFFICIAL EMISSION FACTORS RETRIEVAL
+// ============================================================================
+
+/**
+ * GET /api/emission-factors
+ * Returns the 27 official Indian emission factors seeded in Supabase.
+ */
 app.get('/api/emission-factors', async (req, res, next) => {
   try {
     const factors = await db.select().from(emissionFactors);
@@ -140,16 +210,22 @@ app.get('/api/emission-factors', async (req, res, next) => {
   }
 });
 
-// Mount V1 Routes
+// ============================================================================
+// SECTION 4: ROUTE MOUNTING (REST API V1)
+// ============================================================================
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/activities', activityRoutes);
 app.use('/api/v1/onboarding', onboardingRoutes);
 
-// Centralized Error Handling Middleware
+// ============================================================================
+// SECTION 5: CENTRALIZED ERROR HANDLING MIDDLEWARE
+// ============================================================================
 app.use(errorHandler);
 
+// ============================================================================
+// SECTION 6: SERVER LISTENER STARTUP
+// ============================================================================
 app.listen(PORT, async () => {
   console.log(`🚀 EcoSphere Express API server running on http://localhost:${PORT}`);
   await initDemoTable();
 });
-

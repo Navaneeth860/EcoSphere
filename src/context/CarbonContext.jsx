@@ -1,3 +1,38 @@
+/**
+ * ============================================================================
+ * FILE: src/context/CarbonContext.jsx
+ * MODULE: Global Carbon Footprint State Provider & Supabase Cloud Sync
+ * ============================================================================
+ * 
+ * DESCRIPTION:
+ *   This is the centralized React Context provider for EcoSphere's carbon data.
+ *   It manages the user's logged activities, onboarding baselines, personal
+ *   goals, and achievement badges. It automatically synchronizes with the
+ *   Supabase PostgreSQL backend while maintaining local browser caching for
+ *   instant responsiveness and offline resilience.
+ * 
+ * WHAT IS INSIDE THIS FILE:
+ *   - CarbonContext & useCarbon Hook
+ *   - CarbonProvider Component:
+ *       * State for activities, onboardingData, goals, badges, isSyncing, dbConnected
+ *       * LocalStorage persistence effects
+ *       * refreshFromDb(): Asynchronous fetcher syncing activities and baselines from Supabase
+ *       * baseline: Memoized calculation of annual footprint from onboarding answers
+ *       * activityEmissionsByCategory: Memoized category aggregation (transport, energy, etc.)
+ *       * benchmark: Memoized comparison against Bengaluru student average (1,750 kg/yr)
+ *       * addActivity(): Optimistic UI state insertion + POST /api/v1/activities dispatch
+ *       * updateActivity(): Optimistic UI update + PUT /api/v1/activities/:id dispatch
+ *       * deleteActivity(): Optimistic UI removal + DELETE /api/v1/activities/:id dispatch
+ *       * addGoal() & updateGoalProgress(): Goal management logic
+ * 
+ * WHERE TO EDIT IN THIS FILE:
+ *   - To modify initial fallback state items -> Edit lines 40-50.
+ *   - To modify Supabase API sync logic -> Edit refreshFromDb() (lines 65-100).
+ *   - To modify category aggregation math -> Edit activityEmissionsByCategory (lines 115-135).
+ *   - To modify activity creation behavior -> Edit addActivity() (lines 140-190).
+ * ============================================================================
+ */
+
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { 
   INITIAL_ACTIVITIES, 
@@ -15,10 +50,19 @@ import {
 import { useAuth } from './AuthContext';
 import api from '../services/api';
 
+// Create React Context instance
 const CarbonContext = createContext(null);
 
 export function CarbonProvider({ children }) {
+
+  // ============================================================================
+  // HOOKS: USER AUTHENTICATION STATE
+  // ============================================================================
   const { currentUser } = useAuth();
+
+  // ============================================================================
+  // STATE: CARBON FOOTPRINT DATA & CLOUD CONNECTION FLAGS
+  // ============================================================================
   const [activities, setActivities] = useState(() => getStoredData('activities', INITIAL_ACTIVITIES));
   const [onboardingData, setOnboardingData] = useState(() => getStoredData('onboarding', INITIAL_ONBOARDING_DATA));
   const [goals, setGoals] = useState(() => getStoredData('goals', INITIAL_GOALS));
@@ -26,7 +70,9 @@ export function CarbonProvider({ children }) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [dbConnected, setDbConnected] = useState(false);
 
-  // Sync to localStorage as local cache / offline resilience
+  // ============================================================================
+  // EFFECTS: LOCALSTORAGE CACHING FOR OFFLINE RESILIENCE
+  // ============================================================================
   useEffect(() => {
     setStoredData('activities', activities);
   }, [activities]);
@@ -43,7 +89,9 @@ export function CarbonProvider({ children }) {
     setStoredData('badges', badges);
   }, [badges]);
 
-  // Synchronize with Supabase Cloud Database whenever authenticated user changes
+  // ============================================================================
+  // ASYNCHRONOUS METHOD: SYNC STATE FROM SUPABASE CLOUD DATABASE
+  // ============================================================================
   const refreshFromDb = useCallback(async () => {
     if (!currentUser?.id) return;
 
@@ -54,6 +102,7 @@ export function CarbonProvider({ children }) {
         api.onboarding.get()
       ]);
 
+      // Handle activities response
       if (actsRes.status === 'fulfilled' && actsRes.value?.success) {
         setDbConnected(true);
         if (Array.isArray(actsRes.value.data) && actsRes.value.data.length > 0) {
@@ -61,6 +110,7 @@ export function CarbonProvider({ children }) {
         }
       }
 
+      // Handle onboarding response
       if (onbRes.status === 'fulfilled' && onbRes.value?.success) {
         if (onbRes.value.data) {
           setOnboardingData(prev => ({
@@ -77,16 +127,21 @@ export function CarbonProvider({ children }) {
     }
   }, [currentUser?.id]);
 
+  // Trigger cloud sync when user logs in or switches
   useEffect(() => {
     refreshFromDb();
   }, [refreshFromDb]);
 
-  // Baseline calculation from onboarding
+  // ============================================================================
+  // MEMOIZED CALCULATION: ANNUAL BASELINE FOOTPRINT
+  // ============================================================================
   const baseline = useMemo(() => {
     return calculateBaselineAnnual(onboardingData);
   }, [onboardingData]);
 
-  // Aggregated activity footprint totals
+  // ============================================================================
+  // MEMOIZED CALCULATION: CATEGORY-WISE FOOTPRINT TOTALS
+  // ============================================================================
   const activityEmissionsByCategory = useMemo(() => {
     const totals = { transport: 0, energy: 0, food: 0, shopping: 0, waste: 0 };
     activities.forEach(act => {
@@ -104,12 +159,16 @@ export function CarbonProvider({ children }) {
     };
   }, [activities]);
 
-  // Benchmark stats
+  // ============================================================================
+  // MEMOIZED CALCULATION: BENGALURU STUDENT BENCHMARK DELTA
+  // ============================================================================
   const benchmark = useMemo(() => {
     return getStudentBenchmarkComparison(baseline.total);
   }, [baseline.total]);
 
-  // CRUD for activities (Optimistic update + Supabase Cloud persistence)
+  // ============================================================================
+  // CRUD METHOD 1: ADD ACTIVITY (OPTIMISTIC UI UPDATE + SUPABASE CLOUD DISPATCH)
+  // ============================================================================
   const addActivity = async (actData) => {
     const co2Kg = calculateActivityEmission(actData.category, actData.subtype, actData.quantity);
     const tempId = `act_${Date.now()}`;
@@ -126,10 +185,10 @@ export function CarbonProvider({ children }) {
       isCloudSynced: false
     };
 
-    // Optimistic client update
+    // Optimistic client update (instant UI feedback)
     setActivities(prev => [newActivity, ...prev]);
 
-    // Persist to Supabase if logged in
+    // Persist to Supabase PostgreSQL over network
     if (currentUser?.id) {
       try {
         setIsSyncing(true);
@@ -159,6 +218,9 @@ export function CarbonProvider({ children }) {
     return newActivity;
   };
 
+  // ============================================================================
+  // CRUD METHOD 2: UPDATE ACTIVITY (OPTIMISTIC UPDATE + SUPABASE DISPATCH)
+  // ============================================================================
   const updateActivity = async (id, updatedData) => {
     setActivities(prev => prev.map(item => {
       if (item.id === id) {
@@ -188,6 +250,9 @@ export function CarbonProvider({ children }) {
     }
   };
 
+  // ============================================================================
+  // CRUD METHOD 3: DELETE ACTIVITY (OPTIMISTIC REMOVAL + SUPABASE DISPATCH)
+  // ============================================================================
   const deleteActivity = async (id) => {
     setActivities(prev => prev.filter(a => a.id !== id));
 
@@ -204,7 +269,9 @@ export function CarbonProvider({ children }) {
     }
   };
 
-  // Add / Toggle Goals
+  // ============================================================================
+  // GOAL MANAGEMENT: ADD NEW GOAL
+  // ============================================================================
   const addGoal = (newGoal) => {
     const goal = {
       id: `goal_${Date.now()}`,
@@ -215,6 +282,9 @@ export function CarbonProvider({ children }) {
     setGoals(prev => [goal, ...prev]);
   };
 
+  // ============================================================================
+  // GOAL MANAGEMENT: INCREMENT GOAL PROGRESS
+  // ============================================================================
   const updateGoalProgress = (id, increment = 1) => {
     setGoals(prev => prev.map(g => {
       if (g.id === id) {
@@ -250,6 +320,7 @@ export function CarbonProvider({ children }) {
   );
 }
 
+// Custom hook to consume carbon context
 export function useCarbon() {
   return useContext(CarbonContext);
 }

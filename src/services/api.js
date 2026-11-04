@@ -1,10 +1,41 @@
+/**
+ * ============================================================================
+ * FILE: src/services/api.js
+ * MODULE: Centralized HTTP Network Client Wrapper
+ * ============================================================================
+ * 
+ * DESCRIPTION:
+ *   This file wraps the native browser Fetch API to communicate with the Express
+ *   backend. It automatically enforces `credentials: 'include'` so that HttpOnly
+ *   session cookies (`ecosphere_token`) are transmitted on cross-origin requests
+ *   between `localhost:5173` (Vite) and `localhost:5000` (Node API).
+ * 
+ * WHAT IS INSIDE THIS FILE:
+ *   - API_BASE: Backend REST endpoint prefix ('http://localhost:5000/api/v1')
+ *   - request(): Base async request handler with centralized JSON error parsing
+ *   - api.auth: Login, Register, Logout, Me session endpoints
+ *   - api.activities: CRUD operations for student carbon activities
+ *   - api.onboarding: Get and Save endpoints for student lifestyle baseline
+ * 
+ * WHERE TO EDIT IN THIS FILE:
+ *   - To change backend port or base URL -> Edit API_BASE (line 30).
+ *   - To add new backend endpoints (e.g. goals, analytics) -> Add methods inside api object (around line 50).
+ * ============================================================================
+ */
+
+// ============================================================================
+// CONFIGURATION: BACKEND API ROOT URL
+// ============================================================================
 const API_BASE = 'http://localhost:5000/api/v1';
 
+// ============================================================================
+// BASE REQUEST DISPATCHER (FETCH WRAPPER)
+// ============================================================================
 async function request(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
   const config = {
     ...options,
-    credentials: 'include', // Automatically send and receive HttpOnly cookies
+    credentials: 'include', // Automatically send and receive HttpOnly cookies across local ports
     headers: {
       'Content-Type': 'application/json',
       ...options.headers
@@ -15,6 +46,7 @@ async function request(endpoint, options = {}) {
     const res = await fetch(url, config);
     const data = await res.json().catch(() => ({}));
 
+    // Handle non-2xx HTTP responses
     if (!res.ok) {
       const errorMsg = data?.error?.message || data?.message || `Request failed with status ${res.status}`;
       const err = new Error(errorMsg);
@@ -31,7 +63,12 @@ async function request(endpoint, options = {}) {
   }
 }
 
+// ============================================================================
+// EXPORT: API SERVICE MODULES (AUTH, ACTIVITIES, ONBOARDING)
+// ============================================================================
 export const api = {
+
+  // --- SUBMODULE 1: AUTHENTICATION SERVICES ---
   auth: {
     login: (email, password) => request('/auth/login', {
       method: 'POST',
@@ -48,6 +85,8 @@ export const api = {
       method: 'GET'
     })
   },
+
+  // --- SUBMODULE 2: CARBON ACTIVITIES SERVICES ---
   activities: {
     getAll: () => request('/activities', {
       method: 'GET'
@@ -64,6 +103,8 @@ export const api = {
       method: 'DELETE'
     })
   },
+
+  // --- SUBMODULE 3: ONBOARDING BASELINE SERVICES ---
   onboarding: {
     get: () => request('/onboarding', {
       method: 'GET'
@@ -76,4 +117,3 @@ export const api = {
 };
 
 export default api;
-

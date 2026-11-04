@@ -1,10 +1,37 @@
+/**
+ * ============================================================================
+ * FILE: server/src/controllers/activityController.js
+ * MODULE: Carbon Activity CRUD Controller (Supabase Database Layer)
+ * ============================================================================
+ * 
+ * DESCRIPTION:
+ *   This controller handles all backend HTTP requests for logging, retrieving,
+ *   updating, and deleting student carbon activities. It queries the Supabase
+ *   PostgreSQL cloud instance via Drizzle ORM, automatically enforces user-level
+ *   isolation (using req.user.id from the verified JWT cookie), and calculates
+ *   kilograms of CO2 using official Indian emission factors.
+ * 
+ * WHAT IS INSIDE THIS FILE:
+ *   - DEFAULT_FACTORS: Fallback in-memory emission factors dictionary
+ *   - getActivities(): GET /api/v1/activities - Returns sorted list of user activities
+ *   - createActivity(): POST /api/v1/activities - Calculates CO2 and inserts row into PostgreSQL
+ *   - updateActivity(): PUT /api/v1/activities/:id - Validates ownership and updates activity
+ *   - deleteActivity(): DELETE /api/v1/activities/:id - Validates ownership and deletes row
+ * 
+ * WHERE TO EDIT IN THIS FILE:
+ *   - To modify in-memory fallback factors -> Edit DEFAULT_FACTORS (lines 35-70).
+ *   - To change sorting order for activities -> Edit getActivities() (lines 80-90).
+ *   - To customize CO2 calculation or rounding -> Edit createActivity() (lines 125-145).
+ * ============================================================================
+ */
+
 import { db } from '../db/index.js';
 import { activities, emissionFactors } from '../db/schema.js';
 import { eq, and, desc } from 'drizzle-orm';
 
-/**
- * Fallback factor lookup table for standard Indian transport & lifestyle activities
- */
+// ============================================================================
+// CONFIGURATION: IN-MEMORY FALLBACK EMISSION FACTORS (INDIAN STANDARDS)
+// ============================================================================
 const DEFAULT_FACTORS = {
   transport: {
     walking: 0.0,
@@ -49,20 +76,22 @@ const DEFAULT_FACTORS = {
   }
 };
 
-/**
- * GET /api/v1/activities
- * List all activities logged by the authenticated user
- */
+// ============================================================================
+// CONTROLLER METHOD 1: GET ALL USER ACTIVITIES
+// ROUTE: GET /api/v1/activities
+// ============================================================================
 export async function getActivities(req, res, next) {
   try {
-    const userId = req.user.id;
+    const userId = req.user.id; // Extracted from verified JWT cookie by requireAuth middleware
+    
+    // Execute Drizzle ORM SELECT query filtered by user ID
     const userActivities = await db
       .select()
       .from(activities)
       .where(eq(activities.userId, userId))
       .orderBy(desc(activities.activityDate), desc(activities.createdAt));
 
-    // Map rows to convenient client format
+    // Map database rows to client JSON structure
     const formatted = userActivities.map(act => ({
       id: act.id,
       category: act.category,
@@ -87,16 +116,16 @@ export async function getActivities(req, res, next) {
   }
 }
 
-/**
- * POST /api/v1/activities
- * Log a new carbon activity for the authenticated user
- */
+// ============================================================================
+// CONTROLLER METHOD 2: LOG NEW CARBON ACTIVITY
+// ROUTE: POST /api/v1/activities
+// ============================================================================
 export async function createActivity(req, res, next) {
   try {
     const userId = req.user.id;
     const { category, subtype, label, quantity, unit, activityDate, note } = req.body;
 
-    // 1. Determine emission factor and compute co2Kg
+    // 1. Resolve emission factor from database or in-memory dictionary
     let factorVal = DEFAULT_FACTORS[category]?.[subtype];
     let factorId = null;
 
@@ -127,7 +156,7 @@ export async function createActivity(req, res, next) {
       ? parseFloat(req.body.co2Kg)
       : parseFloat((qtyNum * factorVal).toFixed(3));
 
-    // 2. Insert into PostgreSQL
+    // 2. Insert record into Supabase PostgreSQL activities table
     const [newActivity] = await db.insert(activities).values({
       userId,
       category,
@@ -164,17 +193,17 @@ export async function createActivity(req, res, next) {
   }
 }
 
-/**
- * PUT /api/v1/activities/:id
- * Update an existing activity owned by the authenticated user
- */
+// ============================================================================
+// CONTROLLER METHOD 3: UPDATE EXISTING ACTIVITY
+// ROUTE: PUT /api/v1/activities/:id
+// ============================================================================
 export async function updateActivity(req, res, next) {
   try {
     const userId = req.user.id;
     const { id } = req.params;
     const { category, subtype, label, quantity, unit, activityDate, note } = req.body;
 
-    // Check ownership
+    // Check ownership before modification
     const existing = await db
       .select()
       .from(activities)
@@ -199,6 +228,7 @@ export async function updateActivity(req, res, next) {
     let factorVal = DEFAULT_FACTORS[cat]?.[sub] ?? parseFloat(current.factorValueApplied);
     const co2Kg = parseFloat((qtyNum * factorVal).toFixed(3));
 
+    // Update row in Supabase
     const [updated] = await db
       .update(activities)
       .set({
@@ -238,15 +268,16 @@ export async function updateActivity(req, res, next) {
   }
 }
 
-/**
- * DELETE /api/v1/activities/:id
- * Remove an activity owned by the authenticated user
- */
+// ============================================================================
+// CONTROLLER METHOD 4: DELETE ACTIVITY
+// ROUTE: DELETE /api/v1/activities/:id
+// ============================================================================
 export async function deleteActivity(req, res, next) {
   try {
     const userId = req.user.id;
     const { id } = req.params;
 
+    // Verify ownership before deletion
     const existing = await db
       .select()
       .from(activities)
@@ -263,6 +294,7 @@ export async function deleteActivity(req, res, next) {
       });
     }
 
+    // Delete record from Supabase
     await db
       .delete(activities)
       .where(and(eq(activities.id, id), eq(activities.userId, userId)));
@@ -276,4 +308,3 @@ export async function deleteActivity(req, res, next) {
     next(err);
   }
 }
-

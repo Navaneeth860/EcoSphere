@@ -1,3 +1,33 @@
+/**
+ * ============================================================================
+ * FILE: src/pages/ActivitiesPage.jsx
+ * MODULE: Activity Management & Audit Ledger Page
+ * ============================================================================
+ * 
+ * DESCRIPTION:
+ *   This page allows the student to log, review, search, filter, edit, and export
+ *   their daily carbon emission activities. It syncs directly with the Supabase
+ *   cloud PostgreSQL database and provides offline caching resilience.
+ * 
+ * WHAT IS INSIDE THIS FILE:
+ *   - ActivitiesPage Component:
+ *       * State management for search, category filter, modal visibility, and form inputs
+ *       * CRUD operations (add, edit, delete) synced via CarbonContext to Supabase
+ *       * Cloud Database sync status indicator banner with live refresh button
+ *       * Filter and search bar (category dropdown + text search)
+ *       * Responsive activities table displaying date, description, quantity, and CO2
+ *       * Cloud Synced status indicator badges on stored database records
+ *       * Client-side CSV data exporter for auditing and report generation
+ *       * Modal dialog supporting Going/Coming commute split inputs
+ * 
+ * WHERE TO EDIT IN THIS FILE:
+ *   - To modify default initial form values -> Edit handleOpenAdd() (around line 75).
+ *   - To customize CSV export columns -> Edit exportCSV() (around line 145).
+ *   - To modify table columns or badges -> Edit Section 3 (lines 280-360).
+ *   - To add new categories or transit subtypes to the modal -> Edit Section 4 (lines 400-470).
+ * ============================================================================
+ */
+
 import React, { useState } from 'react';
 import { 
   Plus, 
@@ -17,6 +47,10 @@ import { useCarbon } from '../context/CarbonContext';
 import { calculateActivityEmission, INDIA_EMISSION_FACTORS } from '../services/carbonEngine';
 
 export default function ActivitiesPage() {
+
+  // ============================================================================
+  // HOOKS: GLOBAL CONTEXT STATE & SYNC METHODS
+  // ============================================================================
   const { 
     activities, 
     addActivity, 
@@ -27,11 +61,15 @@ export default function ActivitiesPage() {
     refreshFromDb
   } = useCarbon();
 
-  // Search and filter
+  // ============================================================================
+  // LOCAL COMPONENT STATE (FILTERING & SEARCH)
+  // ============================================================================
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
 
-  // Modal states
+  // ============================================================================
+  // LOCAL COMPONENT STATE (MODALS & FORMS)
+  // ============================================================================
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
 
@@ -40,7 +78,7 @@ export default function ActivitiesPage() {
   const [goingKm, setGoingKm] = useState(8);
   const [comingKm, setComingKm] = useState(8);
 
-  // Form State
+  // Activity Form Data Model
   const [form, setForm] = useState({
     category: 'transport',
     subtype: 'metro',
@@ -51,6 +89,9 @@ export default function ActivitiesPage() {
     note: ''
   });
 
+  // ============================================================================
+  // HANDLERS: MODAL OPENING & RESET
+  // ============================================================================
   const handleOpenAdd = () => {
     setEditingId(null);
     setGoingKm(8);
@@ -81,6 +122,9 @@ export default function ActivitiesPage() {
     setModalOpen(true);
   };
 
+  // ============================================================================
+  // HANDLER: CATEGORY SELECTION CHANGE (UPDATES DEFAULT UNITS & SUBTYPES)
+  // ============================================================================
   const handleCategoryChange = (cat) => {
     let sub = 'metro';
     let unit = 'km';
@@ -99,12 +143,18 @@ export default function ActivitiesPage() {
     }));
   };
 
+  // ============================================================================
+  // HANDLER: DISTANCE SPLIT CALCULATION (SUM OF GOING + COMING)
+  // ============================================================================
   const handleDistanceSplitChange = (going, coming) => {
     setGoingKm(going);
     setComingKm(coming);
     setForm(prev => ({ ...prev, quantity: Number(going) + Number(coming) }));
   };
 
+  // ============================================================================
+  // HANDLER: FORM SUBMIT (DISPATCHES CREATE OR UPDATE)
+  // ============================================================================
   const handleSubmit = (e) => {
     e.preventDefault();
     if (editingId) {
@@ -115,6 +165,9 @@ export default function ActivitiesPage() {
     setModalOpen(false);
   };
 
+  // ============================================================================
+  // DATA FILTERING: SEARCH QUERY & CATEGORY MATCHING
+  // ============================================================================
   const filteredActivities = activities.filter(act => {
     const matchesCat = selectedCategory === 'all' || act.category === selectedCategory;
     const matchesSearch = act.label.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -124,6 +177,9 @@ export default function ActivitiesPage() {
 
   const totalFilteredEmissions = filteredActivities.reduce((acc, curr) => acc + (Number(curr.co2Kg) || 0), 0);
 
+  // ============================================================================
+  // UTILITY: CLIENT-SIDE CSV EXPORTER
+  // ============================================================================
   const exportCSV = () => {
     const headers = ['ID,Category,Subtype,Label,Quantity,Unit,CO2_kg,Date,Note\n'];
     const rows = filteredActivities.map(a => 
@@ -140,7 +196,9 @@ export default function ActivitiesPage() {
   return (
     <div className="container" style={{ paddingTop: '2.5rem', paddingBottom: '4rem' }}>
       
-      {/* Header */}
+      {/* ===================================================================== */}
+      {/* UI SECTION 1: HEADER & ACTION CONTROLS                                */}
+      {/* ===================================================================== */}
       <div style={{
         display: 'flex',
         flexWrap: 'wrap',
@@ -169,7 +227,9 @@ export default function ActivitiesPage() {
         </div>
       </div>
 
-      {/* Cloud Database Sync Status Banner */}
+      {/* ===================================================================== */}
+      {/* UI SECTION 2: CLOUD DATABASE SYNC STATUS BANNER                       */}
+      {/* ===================================================================== */}
       <div style={{
         display: 'flex',
         alignItems: 'center',
@@ -212,7 +272,9 @@ export default function ActivitiesPage() {
         </button>
       </div>
 
-      {/* Filter and Search Bar */}
+      {/* ===================================================================== */}
+      {/* UI SECTION 3: SEARCH BAR AND CATEGORY FILTER CONTROLS                 */}
+      {/* ===================================================================== */}
       <div className="card" style={{ padding: '1.25rem', marginBottom: '1.5rem' }}>
         <div style={{
           display: 'grid',
@@ -220,7 +282,7 @@ export default function ActivitiesPage() {
           gap: '1rem',
           alignItems: 'center'
         }}>
-          {/* Search */}
+          {/* SEARCH INPUT */}
           <div style={{ position: 'relative' }}>
             <input
               type="text"
@@ -233,7 +295,7 @@ export default function ActivitiesPage() {
             <Search size={16} color="#94a3b8" style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)' }} />
           </div>
 
-          {/* Category Filter */}
+          {/* CATEGORY FILTER DROPDOWN */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Filter size={16} color="#64748b" />
             <select
@@ -256,7 +318,9 @@ export default function ActivitiesPage() {
         </div>
       </div>
 
-      {/* Activities Table */}
+      {/* ===================================================================== */}
+      {/* UI SECTION 4: ACTIVITIES DATA TABLE                                   */}
+      {/* ===================================================================== */}
       <div className="card" style={{ padding: '0', overflow: 'hidden' }}>
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
@@ -282,6 +346,7 @@ export default function ActivitiesPage() {
               ) : (
                 filteredActivities.map((act) => (
                   <tr key={act.id} style={{ borderBottom: '1px solid #f1f5f9', transition: 'background-color 0.15s' }}>
+                    {/* CATEGORY BADGE */}
                     <td style={{ padding: '1rem 1.25rem' }}>
                       <span className={`badge ${
                         act.category === 'transport' ? 'badge-blue' :
@@ -292,20 +357,28 @@ export default function ActivitiesPage() {
                         {act.category}
                       </span>
                     </td>
+
+                    {/* LABEL & NOTE */}
                     <td style={{ padding: '1rem 1.25rem' }}>
                       <div style={{ fontWeight: 700, color: '#0f172a' }}>{act.label}</div>
                       {act.note && (
                         <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>{act.note}</div>
                       )}
                     </td>
+
+                    {/* QUANTITY */}
                     <td style={{ padding: '1rem 1.25rem', color: '#334155' }}>
                       {act.quantity} {act.unit}
                     </td>
+
+                    {/* CO2 EQUIVALENT */}
                     <td style={{ padding: '1rem 1.25rem' }}>
                       <span style={{ fontWeight: 700, color: act.co2Kg === 0 ? '#059669' : '#0f172a' }}>
                         {act.co2Kg} kg
                       </span>
                     </td>
+
+                    {/* DATE & CLOUD SYNCED INDICATOR */}
                     <td style={{ padding: '1rem 1.25rem', color: '#64748b' }}>
                       <div>{act.date}</div>
                       {typeof act.id === 'string' && (act.id.length > 25 || act.isCloudSynced) ? (
@@ -314,6 +387,8 @@ export default function ActivitiesPage() {
                         </div>
                       ) : null}
                     </td>
+
+                    {/* EDIT & DELETE ACTIONS */}
                     <td style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>
                       <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
                         <button
@@ -344,7 +419,9 @@ export default function ActivitiesPage() {
         </div>
       </div>
 
-      {/* ADD / EDIT MODAL WITH GOING AND COMING CONTROLS */}
+      {/* ===================================================================== */}
+      {/* UI SECTION 5: ADD / EDIT ACTIVITY MODAL DIALOG                        */}
+      {/* ===================================================================== */}
       {modalOpen && (
         <div style={{
           position: 'fixed',
@@ -368,6 +445,7 @@ export default function ActivitiesPage() {
             </p>
 
             <form onSubmit={handleSubmit}>
+              {/* CATEGORY SELECTOR */}
               <div className="form-group">
                 <label className="form-label">Category</label>
                 <select
@@ -383,7 +461,7 @@ export default function ActivitiesPage() {
                 </select>
               </div>
 
-              {/* Specific Subtypes */}
+              {/* SUBTYPE SELECTOR */}
               <div className="form-group">
                 <label className="form-label">Mode / Type</label>
                 <select
@@ -442,7 +520,7 @@ export default function ActivitiesPage() {
                 </select>
               </div>
 
-              {/* If Transport, allow Going and Coming separation */}
+              {/* COMMUTE DISTANCE GOING AND COMING INPUTS */}
               {form.category === 'transport' && (
                 <div style={{ backgroundColor: '#f8fafc', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0', marginBottom: '1rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.8125rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.75rem' }}>
@@ -478,6 +556,7 @@ export default function ActivitiesPage() {
                 </div>
               )}
 
+              {/* NON-TRANSPORT QUANTITY AND UNIT */}
               {form.category !== 'transport' && (
                 <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem' }}>
                   <div className="form-group">
@@ -505,6 +584,7 @@ export default function ActivitiesPage() {
                 </div>
               )}
 
+              {/* DESCRIPTION / ROUTE INPUT */}
               <div className="form-group">
                 <label className="form-label">Description / Route</label>
                 <input
@@ -517,6 +597,7 @@ export default function ActivitiesPage() {
                 />
               </div>
 
+              {/* DATE PICKER */}
               <div className="form-group">
                 <label className="form-label">Date</label>
                 <input
@@ -528,6 +609,7 @@ export default function ActivitiesPage() {
                 />
               </div>
 
+              {/* MODAL ACTIONS */}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem' }}>
                 <button
                   type="button"

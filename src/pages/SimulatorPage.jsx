@@ -1,3 +1,37 @@
+/**
+ * ============================================================================
+ * FILE: src/pages/SimulatorPage.jsx
+ * MODULE: Interactive What-If Carbon Scenario Simulator
+ * ============================================================================
+ * 
+ * DESCRIPTION:
+ *   This page provides an interactive decision lab where students can test
+ *   lifestyle modifications (increasing public transit days, adopting vegetarian
+ *   mess meals, conserving electricity, or recycling scrap to kabadiwalas).
+ *   It calculates projected CO2 reductions and updates live comparison charts.
+ * 
+ * WHAT IS INSIDE THIS FILE:
+ *   - SimulatorPage Component:
+ *       * State variables for 4 reduction levers (Metro days, diet choice, power, recycling)
+ *       * Real-time savings mathematical models for commute, diet, power, and waste
+ *       * Percentage reduction and Peepal/Neem tree equivalent calculations
+ *       * Recharts BarChart dataset comparing Current Baseline vs Simulated Scenario
+ *       * Reset handler to restore default lever values
+ *       * 4 Interactive lever input cards (range sliders and dropdowns)
+ *       * Projected Annual Reduction summary hero card with comparative metrics
+ *       * Component-by-component comparison SVG bar chart
+ * 
+ * WHERE TO EDIT IN THIS FILE:
+ *   - To adjust default lever initial values -> Edit lines 45-50.
+ *   - To adjust commute savings formula -> Edit Commute Savings Block (around line 55).
+ *   - To adjust diet savings equations -> Edit Diet Savings Block (around line 60).
+ *   - To adjust electricity savings formula -> Edit Energy Savings Block (around line 70).
+ *   - To adjust waste recycling savings -> Edit Waste Savings Block (around line 75).
+ *   - To modify comparison categories in chart -> Edit comparisonData array (lines 80-105).
+ *   - To modify slider ranges (min, max, step) -> Edit UI Section 2 (lines 150-230).
+ * ============================================================================
+ */
+
 import React, { useState } from 'react';
 import { 
   Sliders, 
@@ -14,20 +48,31 @@ import { useCarbon } from '../context/CarbonContext';
 import { INDIA_EMISSION_FACTORS, getTreeEquivalents } from '../services/carbonEngine';
 
 export default function SimulatorPage() {
+
+  // ============================================================================
+  // HOOKS: USER CURRENT BASELINE STATE
+  // ============================================================================
   const { baseline } = useCarbon();
 
-  // Indian Student lifestyle levers
-  const [metroDays, setMetroDays] = useState(3); // swap 3 days of scooter/cab to Metro/Bus
-  const [dietCommitment, setDietCommitment] = useState('veg_all_week'); // switch occasional nonveg to pure veg
-  const [hostelPowerSavingKwh, setHostelPowerSavingKwh] = useState(15); // turn off geysers/fans/standby
-  const [kabadiwalaRecyclingKg, setKabadiwalaRecyclingKg] = useState(4); // raddi/paper diversion
+  // ============================================================================
+  // LOCAL COMPONENT STATE: 4 LIFESTYLE DECISION LEVERS
+  // ============================================================================
+  const [metroDays, setMetroDays] = useState(3);                       // Days/week shifted to Namma Metro or BMTC
+  const [dietCommitment, setDietCommitment] = useState('veg_all_week'); // Diet choice option
+  const [hostelPowerSavingKwh, setHostelPowerSavingKwh] = useState(15); // Monthly units saved
+  const [kabadiwalaRecyclingKg, setKabadiwalaRecyclingKg] = useState(4);// Monthly scrap diverted
 
-  // 1. Commute savings:
-  // Replacing 3 days/week * 18 km round trip from petrol scooter (0.0368) or cab (0.127) to Metro (0.0125)
-  // Per day saved: 18 * (0.0368 - 0.0125) = ~0.437 kg * 36 weeks * 3 days = ~47 kg CO2
+  // ============================================================================
+  // SAVINGS FORMULA 1: COMMUTE TRANSIT SHIFT
+  // Replacing 3 days/week * 18 km round trip from petrol scooter (0.0368) to Metro (0.0125)
+  // Per day saved: 17 km * (0.0368 - 0.0125) = ~0.413 kg * 36 weeks * metroDays
+  // ============================================================================
   const commuteSavedKg = Math.round(metroDays * 36 * 17 * (0.0368 - 0.0125));
 
-  // 2. Diet savings
+  // ============================================================================
+  // SAVINGS FORMULA 2: CAMPUS MESS DIET SWITCH
+  // Difference between non-veg day (2.8 kg) and vegetarian day (1.7 kg) = 1.1 kg saved/day
+  // ============================================================================
   let dietSavedKg = 0;
   if (dietCommitment === 'meatless_tuesday') {
     dietSavedKg = Math.round(1.1 * 52); // ~57 kg
@@ -37,17 +82,28 @@ export default function SimulatorPage() {
     dietSavedKg = Math.round(0.5 * 365); // ~182 kg
   }
 
-  // 3. Electricity savings using CEA India Grid factor (0.720 kg/kWh)
+  // ============================================================================
+  // SAVINGS FORMULA 3: RESIDENTIAL HOSTEL ELECTRICITY (CEA GRID FACTOR: 0.720)
+  // ============================================================================
   const energySavedKg = Math.round(hostelPowerSavingKwh * 12 * 0.720);
 
-  // 4. Waste & Kabadiwala savings
+  // ============================================================================
+  // SAVINGS FORMULA 4: SOLID WASTE RECYCLING TO KABADIWALA (RADDI SHOP)
+  // Diverting scrap from landfill (0.62 kg/kg) to recycling (0.06 kg/kg) = 0.56 kg saved
+  // ============================================================================
   const wasteSavedKg = Math.round(kabadiwalaRecyclingKg * 12 * (0.62 - 0.06));
 
+  // ============================================================================
+  // TOTAL PROJECTED REDUCTIONS & BENCHMARKS
+  // ============================================================================
   const totalProjectedSavings = commuteSavedKg + dietSavedKg + energySavedKg + wasteSavedKg;
   const simulatedFootprint = Math.max(300, baseline.total - totalProjectedSavings);
   const percentageCut = Math.round((totalProjectedSavings / baseline.total) * 100);
   const treesEquiv = getTreeEquivalents(totalProjectedSavings);
 
+  // ============================================================================
+  // DATASET: RECHARTS COMPARISON BAR CHART (CURRENT VS SIMULATED)
+  // ============================================================================
   const comparisonData = [
     {
       category: 'Total Footprint',
@@ -76,6 +132,9 @@ export default function SimulatorPage() {
     }
   ];
 
+  // ============================================================================
+  // EVENT HANDLER: RESET LEVERS TO DEFAULT
+  // ============================================================================
   const handleReset = () => {
     setMetroDays(3);
     setDietCommitment('veg_all_week');
@@ -86,7 +145,9 @@ export default function SimulatorPage() {
   return (
     <div className="container" style={{ paddingTop: '2.5rem', paddingBottom: '4rem' }}>
       
-      {/* Header */}
+      {/* ===================================================================== */}
+      {/* UI SECTION 1: HEADER & RESET CONTROL BUTTON                           */}
+      {/* ===================================================================== */}
       <div style={{
         display: 'flex',
         flexWrap: 'wrap',
@@ -117,10 +178,12 @@ export default function SimulatorPage() {
         alignItems: 'start'
       }}>
         
-        {/* LEVERS COLUMN */}
+        {/* =================================================================== */}
+        {/* UI SECTION 2: 4 LIFESTYLE DECISION LEVER CARDS                      */}
+        {/* =================================================================== */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           
-          {/* Lever 1: Metro Commute Shift */}
+          {/* LEVER CARD 1: METRO COMMUTE SHIFT */}
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
               <h3 style={{ fontSize: '1.05rem', color: '#0f172a' }}>1. Shift Commute to Metro / City Bus</h3>
@@ -143,7 +206,7 @@ export default function SimulatorPage() {
             />
           </div>
 
-          {/* Lever 2: Desi Mess Diet */}
+          {/* LEVER CARD 2: CANTEEN MESS DIETARY SWITCH */}
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
               <h3 style={{ fontSize: '1.05rem', color: '#0f172a' }}>2. Campus Mess Dietary Switch</h3>
@@ -164,7 +227,7 @@ export default function SimulatorPage() {
             </select>
           </div>
 
-          {/* Lever 3: Hostel Electricity */}
+          {/* LEVER CARD 3: HOSTEL ELECTRICITY CONSERVATION */}
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
               <h3 style={{ fontSize: '1.05rem', color: '#0f172a' }}>3. Hostel Power Conservation (CEA)</h3>
@@ -188,7 +251,7 @@ export default function SimulatorPage() {
             />
           </div>
 
-          {/* Lever 4: Kabadiwala Scrap Diversion */}
+          {/* LEVER CARD 4: KABADIWALA SCRAP RECYCLING */}
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
               <h3 style={{ fontSize: '1.05rem', color: '#0f172a' }}>4. Scrap to Kabadiwala / Raddi</h3>
@@ -213,8 +276,11 @@ export default function SimulatorPage() {
 
         </div>
 
-        {/* RESULTS COLUMN */}
+        {/* =================================================================== */}
+        {/* UI SECTION 3: SIMULATED RESULTS & COMPARISON CHART                  */}
+        {/* =================================================================== */}
         <div>
+          {/* PROJECTED REDUCTION SUMMARY CARD */}
           <div className="card" style={{
             background: 'linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%)',
             border: '2px solid #a7f3d0',
@@ -232,6 +298,7 @@ export default function SimulatorPage() {
               ✓ {percentageCut}% Total Footprint Reduction
             </div>
 
+            {/* CURRENT BASELINE VS SIMULATED FOOTPRINT TILES */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '1.5rem', textAlign: 'left' }}>
               <div style={{ backgroundColor: '#ffffff', padding: '1rem', borderRadius: '0.75rem', border: '1px solid #d1fae5' }}>
                 <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Current Baseline</div>
@@ -243,12 +310,13 @@ export default function SimulatorPage() {
               </div>
             </div>
 
+            {/* TREE EQUIVALENT ABSORPTION CALLOUT */}
             <div style={{ marginTop: '1.25rem', fontSize: '0.875rem', color: '#166534' }}>
               🌳 Equivalent to planting <strong>{treesEquiv} mature Peepal/Neem trees</strong>
             </div>
           </div>
 
-          {/* Comparison Bar Chart */}
+          {/* SVG COMPARISON BAR CHART (RECHARTS) */}
           <div className="card">
             <h3 style={{ fontSize: '1.1rem', color: '#0f172a', marginBottom: '0.5rem' }}>
               Baseline vs. Simulated Scenario

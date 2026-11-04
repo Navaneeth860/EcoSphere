@@ -1,3 +1,39 @@
+/**
+ * ============================================================================
+ * FILE: src/pages/DashboardPage.jsx
+ * MODULE: Student Carbon Intelligence Dashboard
+ * ============================================================================
+ * 
+ * DESCRIPTION:
+ *   This is the primary user dashboard for EcoSphere. It aggregates and visualizes
+ *   the student's annual carbon footprint, monthly trajectory, category breakdown,
+ *   tree absorption equivalents, recent activities, and sustainability goals.
+ * 
+ * WHAT IS INSIDE THIS FILE:
+ *   - Category color mapping (CATEGORY_COLORS)
+ *   - DashboardPage Component:
+ *       * State management for quick activity logging and database live monitor modal
+ *       * Fallback baseline values and Recharts pie chart data mapping
+ *       * Semester trajectory bar chart data
+ *       * Quick activity modal submit handler
+ *       * Live Supabase telemetry connection banner
+ *       * 4 Key Performance Indicator (KPI) summary cards
+ *       * 2 Visual Analytics Charts (SVG PieChart & BarChart using Recharts)
+ *       * Recent Activity log list (Top 5 entries)
+ *       * Active student goals progress card
+ *       * Quick Add Modal with Going & Coming commute distance inputs
+ *       * DatabaseLiveModal component integration
+ * 
+ * WHERE TO EDIT IN THIS FILE:
+ *   - To change category chart colors -> Edit CATEGORY_COLORS (lines 50-56).
+ *   - To modify default fallback numbers -> Edit safeTotal and safeBreakdown (lines 80-90).
+ *   - To modify monthly trajectory data -> Edit monthlyTrends array (lines 100-110).
+ *   - To change KPI Card titles or icons -> Edit Section 3 (lines 200-280).
+ *   - To adjust Pie or Bar chart presentation -> Edit Section 4 (lines 285-360).
+ *   - To add or modify fields in Quick-Add modal -> Edit Section 6 (lines 485-610).
+ * ============================================================================
+ */
+
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { 
@@ -32,15 +68,22 @@ import { useAuth } from '../context/AuthContext';
 import { getTreeEquivalents } from '../services/carbonEngine';
 import DatabaseLiveModal from '../components/DatabaseLiveModal';
 
+// ============================================================================
+// CONFIGURATION: CATEGORY THEME COLORS (UI PALETTE)
+// ============================================================================
 const CATEGORY_COLORS = {
-  transport: '#0284c7',
-  energy: '#f59e0b',
-  food: '#10b981',
-  shopping: '#8b5cf6',
-  waste: '#ef4444'
+  transport: '#0284c7', // Sky Blue
+  energy: '#f59e0b',    // Amber
+  food: '#10b981',      // Emerald Green
+  shopping: '#8b5cf6',  // Purple
+  waste: '#ef4444'       // Crimson Red
 };
 
 export default function DashboardPage() {
+
+  // ============================================================================
+  // HOOKS: GLOBAL CONTEXT STATE
+  // ============================================================================
   const { currentUser } = useAuth();
   const { 
     baseline, 
@@ -51,7 +94,9 @@ export default function DashboardPage() {
     addActivity 
   } = useCarbon();
 
-  // Quick Activity Quick-Add modal state
+  // ============================================================================
+  // LOCAL COMPONENT STATE (MODALS & FORM INPUTS)
+  // ============================================================================
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [showDbLive, setShowDbLive] = useState(false);
   const [quickCategory, setQuickCategory] = useState('transport');
@@ -62,6 +107,9 @@ export default function DashboardPage() {
   const [quickUnit, setQuickUnit] = useState('km');
   const [quickLabel, setQuickLabel] = useState('');
 
+  // ============================================================================
+  // DATA PREPARATION: SAFE TOTALS & PIE CHART DATASET
+  // ============================================================================
   const safeTotal = baseline?.total || 1720;
   const safeBreakdown = baseline?.breakdown || {
     transport: 420,
@@ -79,6 +127,9 @@ export default function DashboardPage() {
     { name: 'Gujri Shop & BBMP Waste', value: safeBreakdown.waste || 0, color: CATEGORY_COLORS.waste, key: 'waste' }
   ];
 
+  // ============================================================================
+  // DATA PREPARATION: MONTHLY SEMESTER TRENDS (BAR CHART DATASET)
+  // ============================================================================
   const monthlyTrends = [
     { month: 'Jun', total: Math.round(safeTotal * 0.075), avg: 145 },
     { month: 'Jul', total: Math.round(safeTotal * 0.070), avg: 140 },
@@ -87,9 +138,15 @@ export default function DashboardPage() {
     { month: 'Oct', total: Math.round(safeTotal * 0.080), avg: 145 },
   ];
 
+  // ============================================================================
+  // EVENT HANDLER: QUICK ACTIVITY SUBMISSION
+  // ============================================================================
   const handleQuickAddSubmit = (e) => {
     e.preventDefault();
-    const finalQuantity = quickCategory === 'transport' ? (Number(quickGoingKm) + Number(quickComingKm)) : Number(quickQuantity);
+    const finalQuantity = quickCategory === 'transport' 
+      ? (Number(quickGoingKm) + Number(quickComingKm)) 
+      : Number(quickQuantity);
+
     addActivity({
       category: quickCategory,
       subtype: quickSubtype,
@@ -101,12 +158,15 @@ export default function DashboardPage() {
     setQuickLabel('');
   };
 
+  // Convert total annual emissions to mature Karnataka trees needed
   const treesNeeded = getTreeEquivalents(safeTotal);
 
   return (
     <div className="container" style={{ paddingTop: '2.5rem', paddingBottom: '4rem' }}>
       
-      {/* Live Supabase Cloud Telemetry Banner */}
+      {/* ===================================================================== */}
+      {/* UI SECTION 1: LIVE SUPABASE CLOUD DATABASE TELEMETRY BANNER           */}
+      {/* ===================================================================== */}
       <div style={{
         backgroundColor: '#f0fdf4',
         border: '1px solid #86efac',
@@ -141,7 +201,9 @@ export default function DashboardPage() {
         </button>
       </div>
 
-      {/* Welcome Banner */}
+      {/* ===================================================================== */}
+      {/* UI SECTION 2: WELCOME HEADER & ACTION BUTTONS                         */}
+      {/* ===================================================================== */}
       <div style={{
         display: 'flex',
         flexWrap: 'wrap',
@@ -177,8 +239,12 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* 4 TOP KPI CARDS */}
+      {/* ===================================================================== */}
+      {/* UI SECTION 3: 4 TOP KEY PERFORMANCE INDICATOR (KPI) CARDS             */}
+      {/* ===================================================================== */}
       <div className="grid grid-cols-4 gap-4" style={{ marginBottom: '2.5rem' }}>
+        
+        {/* KPI CARD 1: ANNUAL ACADEMIC FOOTPRINT */}
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
             <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
@@ -204,6 +270,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {/* KPI CARD 2: MONTHLY AVERAGE BUDGET */}
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
             <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
@@ -221,6 +288,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {/* KPI CARD 3: HONGE / NEEM TREE SEQUESTRATION EQUIVALENTS */}
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
             <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
@@ -238,6 +306,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {/* KPI CARD 4: LOGGED ACTIVITY ENTRIES COUNT */}
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
             <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
@@ -256,13 +325,16 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* CHARTS ROW */}
+      {/* ===================================================================== */}
+      {/* UI SECTION 4: VISUAL ANALYTICS ROW (PIE CHART & BAR CHART)            */}
+      {/* ===================================================================== */}
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))',
         gap: '1.5rem',
         marginBottom: '2.5rem'
       }}>
+        {/* CHART 1: DONUT PIE CHART (CATEGORY EMISSIONS) */}
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
             <div>
@@ -296,6 +368,7 @@ export default function DashboardPage() {
             </ResponsiveContainer>
           </div>
 
+          {/* PIE CHART LEGEND */}
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0.875rem', marginTop: '0.5rem' }}>
             {pieData.map((cat) => (
               <div key={cat.name} style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.75rem' }}>
@@ -306,6 +379,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {/* CHART 2: BAR CHART (SEMESTER MONTHLY TRAJECTORY) */}
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
             <div>
@@ -336,13 +410,15 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* RECENT ACTIVITIES & ACTIVE GOALS */}
+      {/* ===================================================================== */}
+      {/* UI SECTION 5: RECENT ACTIVITIES & ACTIVE GOALS CARDS                  */}
+      {/* ===================================================================== */}
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))',
         gap: '1.5rem'
       }}>
-        {/* Recent Activities */}
+        {/* RECENT ACTIVITIES LIST (TOP 5) */}
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
             <div>
@@ -405,7 +481,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Goals Progress Card */}
+        {/* GOALS PROGRESS CARD */}
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
             <div>
@@ -444,6 +520,7 @@ export default function DashboardPage() {
             })}
           </div>
 
+          {/* AI ASSISTANT PROMO CARD */}
           <div style={{ marginTop: '1.5rem', padding: '1rem', backgroundColor: '#f0fdf4', borderRadius: '0.75rem', border: '1px solid #bbf7d0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
               <div style={{ fontWeight: 700, fontSize: '0.875rem', color: '#166534' }}>
@@ -460,7 +537,9 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* QUICK ADD MODAL WITH GOING AND COMING */}
+      {/* ===================================================================== */}
+      {/* UI SECTION 6: QUICK ADD MODAL (COMMUTE SPLIT GOING/COMING INPUTS)     */}
+      {/* ===================================================================== */}
       {showQuickAdd && (
         <div style={{
           position: 'fixed',
@@ -519,6 +598,7 @@ export default function DashboardPage() {
                     </select>
                   </div>
 
+                  {/* COMMUTE DISTANCE GOING AND COMING INPUTS */}
                   <div style={{ backgroundColor: '#f8fafc', padding: '0.875rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0', marginBottom: '1rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.8125rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.5rem' }}>
                       <ArrowRightLeft size={14} color="#059669" /> Commute Distance (Going & Coming)
@@ -612,7 +692,9 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Database Live Telemetry Modal */}
+      {/* ===================================================================== */}
+      {/* UI SECTION 7: LIVE DATABASE MODAL DIALOG INTEGRATION                  */}
+      {/* ===================================================================== */}
       <DatabaseLiveModal isOpen={showDbLive} onClose={() => setShowDbLive(false)} />
 
     </div>

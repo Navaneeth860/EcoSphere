@@ -59,14 +59,14 @@ export async function saveOnboarding(req, res, next) {
       recyclesRegularly = true
     } = req.body;
 
-    // Calculate baseline components
+    // Calculate baseline components (aligned with carbonEngine.js calculateBaselineAnnual)
     const goingKm = parseFloat(goingDistanceKm);
     const comingKm = parseFloat(comingDistanceKm);
     const daysPerWeek = parseInt(commuteDaysPerWeek, 10);
-    const collegeWeeksPerYear = 44; // Academic year standard (2 semesters + exams)
+    const collegeDaysPerYear = daysPerWeek * 36; // 180 college working days per year for 5-day week
     const factorTransport = COMMUTE_FACTORS[commuteMode] ?? 0.0125;
     const dailyTransportKg = (goingKm + comingKm) * factorTransport;
-    const baselineTransportKg = parseFloat((dailyTransportKg * daysPerWeek * collegeWeeksPerYear).toFixed(2));
+    const baselineTransportKg = parseFloat((dailyTransportKg * collegeDaysPerYear).toFixed(2));
 
     const kwhMonthly = parseFloat(electricityKwh);
     const factorEnergy = HOUSING_FACTORS[housingType] ?? 0.708;
@@ -75,12 +75,14 @@ export async function saveOnboarding(req, res, next) {
     const baselineFoodKg = parseFloat((DIET_FACTORS[dietType] ?? (1.7 * 365)).toFixed(2));
 
     const itemsPerMonth = parseFloat(clothingItemsPerMonth);
-    const thriftDiscount = thriftingPref === 'always' ? 0.3 : (thriftingPref === 'occasional' ? 0.7 : 1.0);
-    const baselineShoppingKg = parseFloat((itemsPerMonth * 7.5 * thriftDiscount * 12 + 15).toFixed(2));
+    const isThrift = thriftingPref === 'mostly_thrift' || thriftingPref === 'always';
+    const clothFactor = isThrift ? 0.8 : 7.5;
+    const baselineShoppingKg = parseFloat((itemsPerMonth * 12 * clothFactor + 20).toFixed(2));
 
     const bagsPerWeek = parseFloat(wasteBagsPerWeek);
-    const recycleDiscount = recyclesRegularly ? 0.6 : 1.0;
-    const baselineWasteKg = parseFloat((bagsPerWeek * 1.8 * recycleDiscount * 52).toFixed(2));
+    const wasteKgWeek = bagsPerWeek * 2;
+    const recycleDiscount = recyclesRegularly ? 0.35 : 1.0;
+    const baselineWasteKg = parseFloat((wasteKgWeek * 52 * 0.60 * recycleDiscount).toFixed(2));
 
     const baselineTotalKg = parseFloat((
       baselineTransportKg +

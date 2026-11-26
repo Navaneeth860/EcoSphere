@@ -90,16 +90,11 @@ export function AuthProvider({ children }) {
       }
       throw new Error('Login failed');
     } catch (err) {
-      // Offline fallback: if backend is unreachable, check demo credentials
+      // Offline fallback: if backend is unreachable, check demo student credentials
       if (err.message?.includes('Failed to fetch') || err.message?.includes('NetworkError')) {
-        const isDemoStudent = email === 'chetan.rao.cs23@bmsce.ac.in';
-        const isDemoAdmin = email === 'sustainability.dean@bmsce.ac.in';
-        if (isDemoStudent || isDemoAdmin) {
-          const fallbackUser = isDemoAdmin
-            ? { ...INITIAL_USER, id: 'adm_01', role: 'admin', name: 'Dr. H.S. Jagadeesh', email }
-            : INITIAL_USER;
-          setCurrentUser(fallbackUser);
-          return fallbackUser;
+        if (email === 'chetan.rao.cs23@bmsce.ac.in') {
+          setCurrentUser(INITIAL_USER);
+          return INITIAL_USER;
         }
       }
       throw err;
@@ -109,14 +104,19 @@ export function AuthProvider({ children }) {
   // ============================================================================
   // METHOD: USER REGISTRATION
   // ============================================================================
-  const register = async (name, email, password, role = 'student') => {
+  const register = async (
+    name,
+    email,
+    password,
+    university = 'B.M.S. College of Engineering (BMSCE), Basavanagudi'
+  ) => {
     try {
       const res = await api.auth.register({
         name,
         email,
         password,
-        role,
-        university: 'B.M.S. College of Engineering (BMSCE), Basavanagudi, Bengaluru',
+        role: 'student',
+        university,
         major: 'B.E. Computer Science & Engineering'
       });
       if (res.success && res.user) {
@@ -153,8 +153,19 @@ export function AuthProvider({ children }) {
     }
   };
 
+  // ============================================================================
+  // METHOD: UPDATE ACTIVE BENGALURU COLLEGE / CAMPUS
+  // ============================================================================
+  const updateCollege = (collegeName) => {
+    if (currentUser && collegeName) {
+      const updated = { ...currentUser, university: collegeName };
+      setCurrentUser(updated);
+      setStoredData('user', updated);
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ currentUser, loading, login, register, logout, completeOnboarding }}>
+    <AuthContext.Provider value={{ currentUser, loading, login, register, logout, completeOnboarding, updateCollege }}>
       {children}
     </AuthContext.Provider>
   );

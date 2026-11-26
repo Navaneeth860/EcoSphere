@@ -7,15 +7,16 @@ export function errorHandler(err, req, res, next) {
     stack: process.env.NODE_ENV === 'development' ? err.stack : undefined
   });
 
-  // Zod Validation Error
+  // Zod Validation Error (Zod v4 uses .issues; Zod v3 uses .errors)
   if (err instanceof ZodError) {
+    const issues = err.issues || err.errors || [];
     return res.status(400).json({
       success: false,
       error: {
         code: 'VALIDATION_ERROR',
-        message: 'Invalid request payload',
-        details: err.errors.map(e => ({
-          field: e.path.join('.'),
+        message: issues[0]?.message || 'Invalid request payload',
+        details: issues.map(e => ({
+          field: Array.isArray(e.path) ? e.path.join('.') : '',
           message: e.message
         }))
       }

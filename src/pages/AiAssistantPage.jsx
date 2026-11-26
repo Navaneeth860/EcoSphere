@@ -1,41 +1,119 @@
+/**
+ * ============================================================================
+ * FILE: src/pages/AIAssistantPage.jsx
+ * MODULE: Persistent AI Sustainability Coach & Action Plan Page
+ * ============================================================================
+ *
+ * DESCRIPTION:
+ *   Interactive sustainability advisor backed by Supabase PostgreSQL
+ *   recommendations (`recommendations` table) and live student SQL telemetry.
+ *   Students can chat with the EcoSphere AI Coach, adopt recommendations into
+ *   active Sustainability Goals, or dismiss suggestions.
+ *
+ * WHAT IS INSIDE THIS FILE:
+ *   - Compact SectionHeader
+ *   - Theme-aware chat interface connected to POST /api/v1/recommendations/chat
+ *   - Persistent BMSCE Action Plan cards with Adopt-as-Goal & Dismiss actions
+ * ============================================================================
+ */
+
 import React, { useState } from 'react';
-import { 
-  Sparkles, 
-  Send, 
-  Bot, 
-  ShieldCheck, 
-  Clock 
+import {
+  Sparkles,
+  Send,
+  Bot,
+  ShieldCheck,
+  Clock,
+  CheckCircle2,
+  X
 } from 'lucide-react';
 import { useCarbon } from '../context/CarbonContext';
+import { useAuth } from '../context/AuthContext';
+import api from '../services/api';
 import { generateSmartRecommendations, answerStudentQuestion } from '../services/aiAssistantService';
+import SectionHeader from '../components/ui/SectionHeader';
+import StatusBadge from '../components/ui/StatusBadge';
+
+const CATEGORY_VARIANT = {
+  food: 'emerald',
+  transport: 'blue',
+  energy: 'amber',
+  shopping: 'purple',
+  waste: 'rose'
+};
 
 export default function AiAssistantPage() {
-  const { baseline, activities } = useCarbon();
-  const { recommendations, highestCategory } = generateSmartRecommendations(baseline, activities);
+  // ============================================================================
+  // HOOKS: AUTHENTICATION & PERSISTENT CARBON CONTEXT
+  // ============================================================================
+  const { currentUser } = useAuth();
+  const {
+    baseline,
+    activities,
+    recommendations: cloudRecs,
+    recommendationsMeta,
+    adoptRecommendation,
+    dismissRecommendation,
+    dbConnected
+  } = useCarbon();
+
+  const localFallback = generateSmartRecommendations(baseline, activities);
+  const activeCloudRecs = (cloudRecs || []).filter((r) => r.status !== 'dismissed');
+  const recommendations = activeCloudRecs.length > 0 ? activeCloudRecs : localFallback.recommendations;
+  const highestCategory = recommendationsMeta?.highestCategory || localFallback.highestCategory;
 
   const [messages, setMessages] = useState([
     {
       sender: 'bot',
-      text: `Namaskara Chetan! I'm your EcoSphere AI Sustainability Coach for BMSCE (Basavanagudi, Bengaluru). I've analyzed your academic year profile (${baseline.total.toLocaleString()} kg CO₂e). In the South Bengaluru college context, your largest impact area is ${highestCategory.toUpperCase()} (~${baseline.breakdown[highestCategory]} kg). How can I help you optimize your Namma Metro Green Line commute, hostel geyser power, or canteen diet today?`,
+      text: `Namaskara ${currentUser?.name?.split(' ')[0] || 'Student'}! I'm your EcoSphere AI Sustainability Coach for BMSCE (Basavanagudi, Bengaluru). I've analyzed your academic year profile (${baseline.total.toLocaleString()} kg CO₂e). In the South Bengaluru college context, your largest impact area is ${highestCategory.toUpperCase()} (~${baseline.breakdown[highestCategory]} kg). How can I help you optimize your Namma Metro Green Line commute, hostel geyser power, or canteen diet today?`,
       tags: ['BMSCE Bengaluru', 'Namma Metro', 'BESCOM Grid']
     }
   ]);
 
   const [inputQuery, setInputQuery] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [aiEngineStatus, setAiEngineStatus] = useState('ready');
 
-  const handleSend = (textToSend) => {
+  // ============================================================================
+  // EVENT HANDLER: SEND QUERY TO LIVE TELEMETRY COACH (WITH LOCAL FALLBACK)
+  // ============================================================================
+  const handleSend = async (textToSend) => {
     const query = textToSend || inputQuery;
     if (!query.trim()) return;
 
     const userMsg = { sender: 'user', text: query };
-    setMessages(prev => [...prev, userMsg]);
+    setMessages((prev) => [...prev, userMsg]);
     setInputQuery('');
     setIsTyping(true);
 
+    if (currentUser?.id) {
+      try {
+        const res = await api.recommendations.askCoach(query);
+        if (res?.success && res.data) {
+          setAiEngineStatus(res.data.source || 'gemini');
+          setMessages((prev) => [
+            ...prev,
+            {
+              sender: 'bot',
+              text: res.data.answer,
+              savings: res.data.estimatedSavings,
+              tags: res.data.tags,
+              source: res.data.source,
+              model: res.data.model
+            }
+          ]);
+          setIsTyping(false);
+          return;
+        }
+      } catch (err) {
+        console.warn('AI Coach falling back to local engine:', err.message);
+      }
+    }
+
+    setAiEngineStatus('fallback');
     setTimeout(() => {
       const response = answerStudentQuestion(query, baseline);
-      setMessages(prev => [
+      setMessages((prev) => [
         ...prev,
         {
           sender: 'bot',
@@ -45,7 +123,7 @@ export default function AiAssistantPage() {
         }
       ]);
       setIsTyping(false);
-    }, 550);
+    }, 350);
   };
 
   const samplePrompts = [
@@ -56,122 +134,141 @@ export default function AiAssistantPage() {
   ];
 
   return (
-    <div className="container" style={{ paddingTop: '2.5rem', paddingBottom: '4rem' }}>
-      
-      {/* Header */}
-      <div style={{ marginBottom: '2rem' }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', color: '#059669', fontSize: '0.8125rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          <Sparkles size={16} /> BMSCE Bengaluru Campus Eco Advisor
-        </div>
-        <h1 style={{ fontSize: '2.25rem', color: '#0f172a' }}>AI Sustainability Assistant</h1>
-        <p style={{ fontSize: '0.9375rem', color: '#64748b' }}>
-          Real-time, scientifically grounded lifestyle recommendations tailored for BMSCE students in Basavanagudi and South Bengaluru.
-        </p>
-      </div>
+    <div className="container" style={{ paddingTop: '1.5rem', paddingBottom: '4rem' }}>
 
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-        gap: '2rem',
-        alignItems: 'start'
-      }}>
-        
+      {/* Header */}
+      <SectionHeader
+        compact
+        eyebrow="BMSCE Bengaluru Campus Eco Advisor"
+        title="AI Sustainability Assistant"
+        subtitle="Scientifically grounded lifestyle recommendations tailored for Indian university students."
+      />
+
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
+          gap: '1.5rem',
+          alignItems: 'start'
+        }}
+      >
+
         {/* CHAT INTERACTION COLUMN */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', height: '620px', padding: '0', overflow: 'hidden' }}>
-          
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', height: '620px', padding: 0, overflow: 'hidden' }}>
+
           {/* Chat Header */}
-          <div style={{
-            padding: '1rem 1.5rem',
-            borderBottom: '1px solid #e2e8f0',
-            backgroundColor: '#f8fafc',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between'
-          }}>
+          <div
+            style={{
+              padding: '0.875rem 1.25rem',
+              borderBottom: '1px solid var(--border-color)',
+              backgroundColor: 'var(--bg-surface)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem'
+            }}
+          >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div style={{
-                width: '2.25rem',
-                height: '2.25rem',
-                borderRadius: '0.5rem',
-                backgroundColor: '#ecfdf5',
-                color: '#059669',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}>
+              <div
+                style={{
+                  width: '2.25rem',
+                  height: '2.25rem',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'var(--accent-soft)',
+                  color: 'var(--accent-primary)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
                 <Bot size={20} />
               </div>
               <div>
-                <div style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a' }}>EcoSphere BMSCE Advisor</div>
-                <div style={{ fontSize: '0.75rem', color: '#059669', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981' }} /> Connected to Chetan Rao's Profile
+                <div style={{ fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  EcoSphere AI Coach
+                </div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--accent-primary)' }} />
+                  Connected to {currentUser?.name || 'Student'}&apos;s Profile
                 </div>
               </div>
             </div>
 
-            <span className="badge badge-emerald" style={{ fontSize: '0.7rem' }}>
-              Namma Metro Ready
-            </span>
+            <StatusBadge variant={aiEngineStatus === 'fallback' ? 'amber' : 'emerald'}>
+              {aiEngineStatus === 'gemini'
+                ? 'Powered by Gemini AI'
+                : aiEngineStatus === 'fallback'
+                  ? 'Offline Coach'
+                  : 'Gemini AI Ready'}
+            </StatusBadge>
           </div>
 
           {/* Messages Area */}
-          <div style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '1.25rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem'
-          }}>
+          <div
+            style={{
+              flex: 1,
+              overflowY: 'auto',
+              padding: '1.25rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '1rem'
+            }}
+          >
             {messages.map((m, idx) => (
               <div
                 key={idx}
                 style={{
                   display: 'flex',
-                  gap: '0.75rem',
+                  gap: '0.625rem',
                   alignSelf: m.sender === 'user' ? 'flex-end' : 'flex-start',
                   maxWidth: '85%'
                 }}
               >
                 {m.sender === 'bot' && (
-                  <div style={{
-                    width: '2rem',
-                    height: '2rem',
-                    borderRadius: '50%',
-                    backgroundColor: '#ecfdf5',
-                    color: '#059669',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                    marginTop: '2px'
-                  }}>
-                    <Bot size={16} />
+                  <div
+                    style={{
+                      width: '2rem',
+                      height: '2rem',
+                      borderRadius: '50%',
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--accent-primary)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      marginTop: '2px'
+                    }}
+                  >
+                    <Bot size={15} />
                   </div>
                 )}
 
-                <div style={{
-                  padding: '1rem',
-                  borderRadius: '1rem',
-                  backgroundColor: m.sender === 'user' ? '#059669' : '#f8fafc',
-                  color: m.sender === 'user' ? '#ffffff' : '#1e293b',
-                  border: m.sender === 'user' ? 'none' : '1px solid #e2e8f0',
-                  fontSize: '0.9rem',
-                  lineHeight: 1.5,
-                  whiteSpace: 'pre-line'
-                }}>
+                <div
+                  style={{
+                    padding: '0.875rem 1rem',
+                    borderRadius: 'var(--radius-md)',
+                    backgroundColor: m.sender === 'user' ? 'var(--accent-primary)' : 'var(--bg-surface)',
+                    color: m.sender === 'user' ? '#ffffff' : 'var(--text-primary)',
+                    border: m.sender === 'user' ? 'none' : '1px solid var(--border-color)',
+                    fontSize: '0.875rem',
+                    lineHeight: 1.55,
+                    whiteSpace: 'pre-line'
+                  }}
+                >
                   {m.text}
 
                   {m.savings && (
-                    <div style={{
-                      marginTop: '0.75rem',
-                      padding: '0.5rem 0.75rem',
-                      backgroundColor: '#ecfdf5',
-                      borderRadius: '0.5rem',
-                      color: '#065f46',
-                      fontWeight: 700,
-                      fontSize: '0.8125rem'
-                    }}>
+                    <div
+                      style={{
+                        marginTop: '0.75rem',
+                        padding: '0.5rem 0.75rem',
+                        backgroundColor: m.sender === 'user' ? 'rgba(255,255,255,0.18)' : 'var(--accent-soft)',
+                        borderRadius: 'var(--radius-sm)',
+                        color: m.sender === 'user' ? '#ffffff' : 'var(--accent-primary)',
+                        fontWeight: 700,
+                        fontSize: '0.8125rem'
+                      }}
+                    >
                       🌱 Estimated Savings: {m.savings}
                     </div>
                   )}
@@ -179,13 +276,17 @@ export default function AiAssistantPage() {
                   {m.tags && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.375rem', marginTop: '0.5rem' }}>
                       {m.tags.map((t, tidx) => (
-                        <span key={tidx} style={{
-                          fontSize: '0.7rem',
-                          padding: '0.125rem 0.375rem',
-                          borderRadius: '4px',
-                          backgroundColor: m.sender === 'user' ? 'rgba(255,255,255,0.2)' : '#e2e8f0',
-                          color: m.sender === 'user' ? '#ffffff' : '#475569'
-                        }}>
+                        <span
+                          key={tidx}
+                          style={{
+                            fontSize: '0.7rem',
+                            padding: '0.125rem 0.4rem',
+                            borderRadius: '4px',
+                            backgroundColor: m.sender === 'user' ? 'rgba(255,255,255,0.2)' : 'var(--bg-card)',
+                            border: m.sender === 'user' ? 'none' : '1px solid var(--border-color)',
+                            color: m.sender === 'user' ? '#ffffff' : 'var(--text-secondary)'
+                          }}
+                        >
                           #{t}
                         </span>
                       ))}
@@ -196,14 +297,23 @@ export default function AiAssistantPage() {
             ))}
 
             {isTyping && (
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', color: '#64748b', fontSize: '0.8125rem', marginLeft: '2.75rem' }}>
-                <span className="badge badge-emerald">Analyzing Namma Metro & BESCOM factors...</span>
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginLeft: '2.625rem' }}>
+                <StatusBadge variant="emerald">Analyzing Namma Metro & BESCOM factors...</StatusBadge>
               </div>
             )}
           </div>
 
           {/* Quick Prompts */}
-          <div style={{ padding: '0.5rem 1rem', borderTop: '1px solid #f1f5f9', display: 'flex', gap: '0.5rem', overflowX: 'auto' }}>
+          <div
+            style={{
+              padding: '0.5rem 1rem',
+              borderTop: '1px solid var(--border-color)',
+              backgroundColor: 'var(--bg-surface)',
+              display: 'flex',
+              gap: '0.5rem',
+              overflowX: 'auto'
+            }}
+          >
             {samplePrompts.slice(0, 2).map((p, idx) => (
               <button
                 key={idx}
@@ -212,11 +322,13 @@ export default function AiAssistantPage() {
                 style={{
                   fontSize: '0.75rem',
                   whiteSpace: 'nowrap',
-                  padding: '0.375rem 0.75rem',
-                  backgroundColor: '#f1f5f9',
-                  color: '#475569',
+                  padding: '0.35rem 0.75rem',
+                  backgroundColor: 'var(--bg-card)',
+                  color: 'var(--text-secondary)',
+                  border: '1px solid var(--border-color)',
                   borderRadius: '9999px',
-                  fontWeight: 600
+                  fontWeight: 600,
+                  cursor: 'pointer'
                 }}
               >
                 {p}
@@ -231,96 +343,122 @@ export default function AiAssistantPage() {
               handleSend();
             }}
             style={{
-              padding: '1rem',
-              borderTop: '1px solid #e2e8f0',
-              backgroundColor: '#ffffff',
+              padding: '0.875rem 1rem',
+              borderTop: '1px solid var(--border-color)',
+              backgroundColor: 'var(--bg-card)',
               display: 'flex',
-              gap: '0.75rem'
+              gap: '0.625rem'
             }}
           >
             <input
               type="text"
-              placeholder="Ask about Namma Metro Green Line, BMSCE hostel power, or canteen..."
+              placeholder="Ask about Namma Metro Green Line, hostel power, or canteen..."
               value={inputQuery}
               onChange={(e) => setInputQuery(e.target.value)}
               className="form-input"
               style={{ flex: 1 }}
             />
-            <button
-              type="submit"
-              className="btn-primary"
-              style={{ padding: '0.625rem 1.25rem' }}
-            >
+            <button type="submit" className="btn-primary" style={{ padding: '0.625rem 1.125rem' }}>
               <Send size={16} />
             </button>
           </form>
-
         </div>
 
-        {/* TOP CURATED RECOMMENDATIONS COLUMN */}
+        {/* ===================================================================== */}
+        {/* UI SECTION 2: PERSISTENT BMSCE ACTION PLAN                            */}
+        {/* ===================================================================== */}
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', gap: '0.75rem' }}>
             <div>
-              <h3 style={{ fontSize: '1.25rem', color: '#0f172a' }}>BMSCE Action Plan</h3>
-              <p style={{ fontSize: '0.8125rem', color: '#64748b' }}>Curated for South Bengaluru student routines</p>
+              <h2 style={{ fontSize: '1.15rem', color: 'var(--text-primary)', marginBottom: '0.15rem' }}>
+                BMSCE Action Plan
+              </h2>
+              <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                {dbConnected ? 'Persisted in Supabase PostgreSQL from your live telemetry' : 'Curated for South Bengaluru student routines'}
+              </p>
             </div>
-            <span className="badge badge-emerald">{recommendations.length} Action Items</span>
+            <StatusBadge variant="emerald">{recommendations.length} Action Items</StatusBadge>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {recommendations.map((rec) => (
               <div key={rec.id} className="card" style={{ padding: '1.25rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
-                  <span className={`badge ${
-                    rec.category === 'food' ? 'badge-emerald' :
-                    rec.category === 'transport' ? 'badge-blue' :
-                    rec.category === 'energy' ? 'badge-amber' : 'badge-purple'
-                  }`}>
-                    {rec.category}
-                  </span>
-                  <div style={{ display: 'flex', gap: '0.5rem', fontSize: '0.75rem', color: '#64748b' }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '2px' }}><Clock size={12} /> {rec.difficulty}</span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '2px', color: '#059669', fontWeight: 600 }}>{rec.costSavings}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <StatusBadge variant={CATEGORY_VARIANT[rec.category] || 'neutral'}>
+                      {rec.category}
+                    </StatusBadge>
+                    {rec.status === 'adopted' && (
+                      <StatusBadge variant="emerald">Adopted as Goal ✓</StatusBadge>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.5rem', fontSize: '0.75rem', color: 'var(--text-secondary)', alignItems: 'center' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                      <Clock size={12} /> {rec.difficulty}
+                    </span>
+                    <span style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>{rec.costSavings}</span>
                   </div>
                 </div>
 
-                <h4 style={{ fontSize: '1.05rem', color: '#0f172a', marginBottom: '0.5rem' }}>
+                <h3 style={{ fontSize: '1rem', color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
                   {rec.title}
-                </h4>
+                </h3>
 
-                <p style={{ fontSize: '0.875rem', color: '#64748b', lineHeight: 1.5, marginBottom: '0.875rem' }}>
+                <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '0.875rem' }}>
                   {rec.summary}
                 </p>
 
-                <div style={{
-                  padding: '0.625rem 0.875rem',
-                  backgroundColor: '#f0fdf4',
-                  borderRadius: '0.5rem',
-                  border: '1px solid #bbf7d0',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  fontSize: '0.8125rem'
-                }}>
-                  <span style={{ fontWeight: 700, color: '#166534' }}>
+                <div
+                  style={{
+                    padding: '0.6rem 0.875rem',
+                    backgroundColor: 'var(--accent-soft)',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-color)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    fontSize: '0.8125rem',
+                    marginBottom: rec.status !== 'adopted' ? '0.75rem' : 0
+                  }}
+                >
+                  <span className="tabular-nums" style={{ fontWeight: 700, color: 'var(--accent-primary)' }}>
                     Avoids ~{rec.impactKg} kg CO₂ / yr
                   </span>
-                  <span style={{ fontSize: '0.7rem', color: '#15803d' }}>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
                     Ref: {rec.sourceRef}
                   </span>
                 </div>
+
+                {rec.status !== 'adopted' && (
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => dismissRecommendation(rec.id)}
+                      className="btn-secondary"
+                      style={{ fontSize: '0.75rem', padding: '0.375rem 0.7rem' }}
+                    >
+                      <X size={13} /> Dismiss
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => adoptRecommendation(rec)}
+                      className="btn-primary"
+                      style={{ fontSize: '0.75rem', padding: '0.375rem 0.75rem' }}
+                    >
+                      <CheckCircle2 size={13} /> Adopt as Goal
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.5rem', fontSize: '0.8125rem', color: '#64748b' }}>
-            <ShieldCheck size={16} color="#059669" />
-            <span>All AI prompts are processed client-side with zero student PII transmitted.</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.25rem', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+            <ShieldCheck size={16} color="var(--accent-primary)" />
+            <span>All AI prompts are processed securely with zero student PII exposed.</span>
           </div>
         </div>
-
       </div>
-
     </div>
   );
 }

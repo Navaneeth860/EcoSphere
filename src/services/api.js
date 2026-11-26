@@ -24,9 +24,9 @@
  */
 
 // ============================================================================
-// CONFIGURATION: BACKEND API ROOT URL
+// CONFIGURATION: BACKEND API ROOT URL (ENV-DRIVEN FOR VERCEL PRODUCTION)
 // ============================================================================
-const API_BASE = 'http://localhost:5000/api/v1';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
 
 // ============================================================================
 // BASE REQUEST DISPATCHER (FETCH WRAPPER)
@@ -112,6 +112,56 @@ export const api = {
     save: (profileData) => request('/onboarding', {
       method: 'POST',
       body: JSON.stringify(profileData)
+    })
+  },
+
+  // --- SUBMODULE 4: SUSTAINABILITY GOALS SERVICES ---
+  goals: {
+    getAll: () => request('/goals', {
+      method: 'GET'
+    }),
+    create: (goalData) => request('/goals', {
+      method: 'POST',
+      body: JSON.stringify(goalData)
+    }),
+    incrementProgress: (id, increment = 1) => request(`/goals/${id}/progress`, {
+      method: 'PATCH',
+      body: JSON.stringify({ increment })
+    }),
+    delete: (id) => request(`/goals/${id}`, {
+      method: 'DELETE'
+    })
+  },
+
+  // --- SUBMODULE 5: SQL ANALYTICS & AGGREGATIONS ---
+  analytics: {
+    getSummary: () => request('/analytics/summary', {
+      method: 'GET'
+    })
+  },
+
+  // --- SUBMODULE 6: AUTOMATED CAMPUS BADGES ---
+  badges: {
+    getAll: () => request('/badges', {
+      method: 'GET'
+    }),
+    evaluate: () => request('/badges/evaluate', {
+      method: 'POST'
+    })
+  },
+
+  // --- SUBMODULE 7: PERSISTENT CLIMATE RECOMMENDATIONS & AI COACH ---
+  recommendations: {
+    getAll: () => request('/recommendations', {
+      method: 'GET'
+    }),
+    updateStatus: (id, status) => request(`/recommendations/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status })
+    }),
+    askCoach: (query) => request('/recommendations/chat', {
+      method: 'POST',
+      body: JSON.stringify({ query })
     })
   }
 };

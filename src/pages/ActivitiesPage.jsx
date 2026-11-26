@@ -3,58 +3,56 @@
  * FILE: src/pages/ActivitiesPage.jsx
  * MODULE: Activity Management & Audit Ledger Page
  * ============================================================================
- * 
+ *
  * DESCRIPTION:
- *   This page allows the student to log, review, search, filter, edit, and export
- *   their daily carbon emission activities. It syncs directly with the Supabase
- *   cloud PostgreSQL database and provides offline caching resilience.
- * 
+ *   Allows students to log, review, search, filter, edit, and export their
+ *   daily carbon emission activities. Syncs directly with the Supabase cloud
+ *   PostgreSQL database and provides offline caching resilience.
+ *
  * WHAT IS INSIDE THIS FILE:
- *   - ActivitiesPage Component:
- *       * State management for search, category filter, modal visibility, and form inputs
- *       * CRUD operations (add, edit, delete) synced via CarbonContext to Supabase
- *       * Cloud Database sync status indicator banner with live refresh button
- *       * Filter and search bar (category dropdown + text search)
- *       * Responsive activities table displaying date, description, quantity, and CO2
- *       * Cloud Synced status indicator badges on stored database records
- *       * Client-side CSV data exporter for auditing and report generation
- *       * Modal dialog supporting Going/Coming commute split inputs
- * 
- * WHERE TO EDIT IN THIS FILE:
- *   - To modify default initial form values -> Edit handleOpenAdd() (around line 75).
- *   - To customize CSV export columns -> Edit exportCSV() (around line 145).
- *   - To modify table columns or badges -> Edit Section 3 (lines 280-360).
- *   - To add new categories or transit subtypes to the modal -> Edit Section 4 (lines 400-470).
+ *   - Compact SectionHeader with CSV Export & Add Activity controls
+ *   - Theme-aware Cloud Database sync status bar with Refresh button
+ *   - Search & category filter bar with live record/CO2 totals
+ *   - Responsive .data-table displaying category, description, quantity,
+ *     calculated CO2, date/cloud sync badge, and edit/delete actions
+ *   - Theme-aware Add / Edit Activity modal supporting Going/Coming commute split
  * ============================================================================
  */
 
 import React, { useState } from 'react';
-import { 
-  Plus, 
-  Trash2, 
-  Edit3, 
-  Search, 
-  Filter, 
+import {
+  Plus,
+  Trash2,
+  Edit3,
+  Search,
+  Filter,
   Download,
   AlertCircle,
-  Train,
   ArrowRightLeft,
   Database,
   RefreshCw,
   CheckCircle2
 } from 'lucide-react';
 import { useCarbon } from '../context/CarbonContext';
-import { calculateActivityEmission, INDIA_EMISSION_FACTORS } from '../services/carbonEngine';
+import SectionHeader from '../components/ui/SectionHeader';
+import StatusBadge from '../components/ui/StatusBadge';
+
+const CATEGORY_BADGE_VARIANT = {
+  transport: 'blue',
+  food: 'emerald',
+  energy: 'amber',
+  shopping: 'purple',
+  waste: 'rose'
+};
 
 export default function ActivitiesPage() {
-
   // ============================================================================
   // HOOKS: GLOBAL CONTEXT STATE & SYNC METHODS
   // ============================================================================
-  const { 
-    activities, 
-    addActivity, 
-    updateActivity, 
+  const {
+    activities,
+    addActivity,
+    updateActivity,
     deleteActivity,
     isSyncing,
     dbConnected,
@@ -73,12 +71,9 @@ export default function ActivitiesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
 
-  // Commute distance going and coming states for adding/editing commute
-  const [isCommuteSplit, setIsCommuteSplit] = useState(true);
   const [goingKm, setGoingKm] = useState(8);
   const [comingKm, setComingKm] = useState(8);
 
-  // Activity Form Data Model
   const [form, setForm] = useState({
     category: 'transport',
     subtype: 'metro',
@@ -110,6 +105,11 @@ export default function ActivitiesPage() {
 
   const handleOpenEdit = (act) => {
     setEditingId(act.id);
+    if (act.category === 'transport') {
+      const half = Math.max(0.1, Number(act.quantity || 16) / 2);
+      setGoingKm(half);
+      setComingKm(half);
+    }
     setForm({
       category: act.category,
       subtype: act.subtype,
@@ -134,7 +134,7 @@ export default function ActivitiesPage() {
     if (cat === 'shopping') { sub = 'thrift_clothes'; unit = 'item'; qty = 1; }
     if (cat === 'waste') { sub = 'kabadiwala_recycled'; unit = 'kg'; qty = 3; }
 
-    setForm(prev => ({
+    setForm((prev) => ({
       ...prev,
       category: cat,
       subtype: sub,
@@ -149,7 +149,7 @@ export default function ActivitiesPage() {
   const handleDistanceSplitChange = (going, coming) => {
     setGoingKm(going);
     setComingKm(coming);
-    setForm(prev => ({ ...prev, quantity: Number(going) + Number(coming) }));
+    setForm((prev) => ({ ...prev, quantity: Number(going) + Number(coming) }));
   };
 
   // ============================================================================
@@ -168,22 +168,26 @@ export default function ActivitiesPage() {
   // ============================================================================
   // DATA FILTERING: SEARCH QUERY & CATEGORY MATCHING
   // ============================================================================
-  const filteredActivities = activities.filter(act => {
+  const filteredActivities = activities.filter((act) => {
     const matchesCat = selectedCategory === 'all' || act.category === selectedCategory;
-    const matchesSearch = act.label.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          (act.note && act.note.toLowerCase().includes(searchTerm.toLowerCase()));
+    const matchesSearch =
+      act.label.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (act.note && act.note.toLowerCase().includes(searchTerm.toLowerCase()));
     return matchesCat && matchesSearch;
   });
 
-  const totalFilteredEmissions = filteredActivities.reduce((acc, curr) => acc + (Number(curr.co2Kg) || 0), 0);
+  const totalFilteredEmissions = filteredActivities.reduce(
+    (acc, curr) => acc + (Number(curr.co2Kg) || 0),
+    0
+  );
 
   // ============================================================================
   // UTILITY: CLIENT-SIDE CSV EXPORTER
   // ============================================================================
   const exportCSV = () => {
     const headers = ['ID,Category,Subtype,Label,Quantity,Unit,CO2_kg,Date,Note\n'];
-    const rows = filteredActivities.map(a => 
-      `"${a.id}","${a.category}","${a.subtype}","${a.label}",${a.quantity},"${a.unit}",${a.co2Kg},"${a.date}","${a.note || ''}"\n`
+    const rows = filteredActivities.map(
+      (a) => `"${a.id}","${a.category}","${a.subtype}","${a.label}",${a.quantity},"${a.unit}",${a.co2Kg},"${a.date}","${a.note || ''}"\n`
     );
     const blob = new Blob([...headers, ...rows], { type: 'text/csv' });
     const url = window.URL.createObjectURL(blob);
@@ -194,95 +198,79 @@ export default function ActivitiesPage() {
   };
 
   return (
-    <div className="container" style={{ paddingTop: '2.5rem', paddingBottom: '4rem' }}>
-      
+    <div className="container" style={{ paddingTop: '1.5rem', paddingBottom: '4rem' }}>
+
       {/* ===================================================================== */}
       {/* UI SECTION 1: HEADER & ACTION CONTROLS                                */}
       {/* ===================================================================== */}
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: '1rem',
-        marginBottom: '2rem'
-      }}>
-        <div>
-          <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            College Ledger
-          </span>
-          <h1 style={{ fontSize: '2.25rem', color: '#0f172a' }}>Activity Management</h1>
-          <p style={{ fontSize: '0.9375rem', color: '#64748b' }}>
-            Log and audit commute trips (going & coming), hostel mess thalis, and recycling entries.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: '0.75rem' }}>
-          <button onClick={exportCSV} className="btn-secondary">
-            <Download size={16} /> Export CSV
-          </button>
-          <button onClick={handleOpenAdd} className="btn-primary">
-            <Plus size={18} /> Add Activity
-          </button>
-        </div>
-      </div>
+      <SectionHeader
+        compact
+        eyebrow="College Ledger"
+        title="Activity Management"
+        subtitle="Log and audit commute trips (going & coming), hostel mess thalis, and recycling entries."
+        actions={
+          <>
+            <button type="button" onClick={exportCSV} className="btn-secondary">
+              <Download size={15} />
+              <span>Export CSV</span>
+            </button>
+            <button type="button" onClick={handleOpenAdd} className="btn-primary">
+              <Plus size={16} />
+              <span>Add Activity</span>
+            </button>
+          </>
+        }
+      />
 
       {/* ===================================================================== */}
       {/* UI SECTION 2: CLOUD DATABASE SYNC STATUS BANNER                       */}
       {/* ===================================================================== */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0.75rem 1.25rem',
-        marginBottom: '1.5rem',
-        borderRadius: '0.75rem',
-        backgroundColor: dbConnected ? '#f0fdf4' : '#eff6ff',
-        border: `1px solid ${dbConnected ? '#bbf7d0' : '#bfdbfe'}`
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <Database size={18} color={dbConnected ? '#16a34a' : '#2563eb'} />
-          <span style={{ fontSize: '0.875rem', color: dbConnected ? '#166534' : '#1e40af', fontWeight: 500 }}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.75rem',
+          padding: '0.7rem 1rem',
+          marginBottom: '1.25rem',
+          borderRadius: 'var(--radius-md)',
+          backgroundColor: dbConnected ? 'var(--accent-soft)' : 'var(--bg-surface)',
+          border: `1px solid ${dbConnected ? 'var(--accent-primary)' : 'var(--border-color)'}`
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', fontSize: '0.84rem', color: dbConnected ? 'var(--accent-primary)' : 'var(--text-secondary)', fontWeight: 500 }}>
+          <Database size={16} />
+          <span>
             {dbConnected
-              ? '⚡ Cloud Sync Active: Activities are securely saved and synced to PostgreSQL on Supabase.'
-              : '💾 Local Mode: Seamless local caching active. Sign in to synchronize with Supabase Cloud.'}
+              ? 'Cloud Sync Active — Activities are securely saved to PostgreSQL on Supabase.'
+              : 'Local Mode — Sign in to synchronize activities with Supabase Cloud.'}
           </span>
-          {isSyncing && (
-            <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <RefreshCw size={12} className="spin" /> Syncing...
-            </span>
-          )}
         </div>
-        <button 
+        <button
+          type="button"
           onClick={refreshFromDb}
           disabled={isSyncing}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.375rem',
-            background: 'transparent',
-            border: 'none',
-            fontSize: '0.8125rem',
-            color: '#059669',
-            fontWeight: 600,
-            cursor: 'pointer'
-          }}
+          className="btn-soft"
+          style={{ fontSize: '0.8rem', padding: '0.35rem 0.75rem' }}
         >
-          <RefreshCw size={14} /> Refresh
+          <RefreshCw size={13} />
+          <span>{isSyncing ? 'Syncing...' : 'Refresh'}</span>
         </button>
       </div>
 
       {/* ===================================================================== */}
       {/* UI SECTION 3: SEARCH BAR AND CATEGORY FILTER CONTROLS                 */}
       {/* ===================================================================== */}
-      <div className="card" style={{ padding: '1.25rem', marginBottom: '1.5rem' }}>
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-          gap: '1rem',
-          alignItems: 'center'
-        }}>
-          {/* SEARCH INPUT */}
+      <div className="card" style={{ padding: '1rem 1.25rem', marginBottom: '1.25rem' }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: '0.875rem',
+            alignItems: 'center'
+          }}
+        >
           <div style={{ position: 'relative' }}>
             <input
               type="text"
@@ -290,14 +278,17 @@ export default function ActivitiesPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="form-input"
-              style={{ paddingLeft: '2.5rem' }}
+              style={{ paddingLeft: '2.4rem' }}
             />
-            <Search size={16} color="#94a3b8" style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)' }} />
+            <Search
+              size={15}
+              color="var(--text-muted)"
+              style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)' }}
+            />
           </div>
 
-          {/* CATEGORY FILTER DROPDOWN */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Filter size={16} color="#64748b" />
+            <Filter size={15} color="var(--text-secondary)" />
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
@@ -312,8 +303,11 @@ export default function ActivitiesPage() {
             </select>
           </div>
 
-          <div style={{ textAlign: 'right', fontSize: '0.875rem', color: '#64748b' }}>
-            Showing <strong>{filteredActivities.length}</strong> records (Total: <strong style={{ color: '#059669' }}>{totalFilteredEmissions.toFixed(2)} kg CO₂</strong>)
+          <div style={{ textAlign: 'right', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+            Showing <strong style={{ color: 'var(--text-primary)' }}>{filteredActivities.length}</strong> records •{' '}
+            <strong className="tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+              {totalFilteredEmissions.toFixed(2)} kg CO₂
+            </strong>
           </div>
         </div>
       </div>
@@ -321,93 +315,99 @@ export default function ActivitiesPage() {
       {/* ===================================================================== */}
       {/* UI SECTION 4: ACTIVITIES DATA TABLE                                   */}
       {/* ===================================================================== */}
-      <div className="card" style={{ padding: '0', overflow: 'hidden' }}>
+      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
-            <thead style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontWeight: 600 }}>
+          <table className="data-table">
+            <thead>
               <tr>
-                <th style={{ padding: '1rem 1.25rem' }}>Category</th>
-                <th style={{ padding: '1rem 1.25rem' }}>Description</th>
-                <th style={{ padding: '1rem 1.25rem' }}>Quantity</th>
-                <th style={{ padding: '1rem 1.25rem' }}>Calculated CO₂</th>
-                <th style={{ padding: '1rem 1.25rem' }}>Date</th>
-                <th style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>Actions</th>
+                <th>Category</th>
+                <th>Description</th>
+                <th>Quantity</th>
+                <th>Calculated CO₂</th>
+                <th>Date</th>
+                <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {filteredActivities.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ padding: '3rem', textAlign: 'center', color: '#94a3b8' }}>
-                    <AlertCircle size={32} style={{ margin: '0 auto 0.5rem auto', color: '#cbd5e1' }} />
-                    <p style={{ fontSize: '1rem', fontWeight: 600, color: '#64748b' }}>No activities found</p>
-                    <p style={{ fontSize: '0.8125rem' }}>Try clearing your search or add a new record.</p>
+                  <td colSpan={6} style={{ padding: '3rem 1.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                    <AlertCircle size={30} style={{ margin: '0 auto 0.5rem auto', color: 'var(--text-muted)' }} />
+                    <p style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+                      No activities found
+                    </p>
+                    <p style={{ fontSize: '0.8125rem' }}>
+                      Try clearing your search filter or add a new carbon activity record.
+                    </p>
                   </td>
                 </tr>
               ) : (
                 filteredActivities.map((act) => (
-                  <tr key={act.id} style={{ borderBottom: '1px solid #f1f5f9', transition: 'background-color 0.15s' }}>
-                    {/* CATEGORY BADGE */}
-                    <td style={{ padding: '1rem 1.25rem' }}>
-                      <span className={`badge ${
-                        act.category === 'transport' ? 'badge-blue' :
-                        act.category === 'food' ? 'badge-emerald' :
-                        act.category === 'energy' ? 'badge-amber' :
-                        act.category === 'shopping' ? 'badge-purple' : 'badge-rose'
-                      }`}>
+                  <tr key={act.id}>
+                    <td>
+                      <StatusBadge variant={CATEGORY_BADGE_VARIANT[act.category] || 'neutral'}>
                         {act.category}
-                      </span>
+                      </StatusBadge>
                     </td>
 
-                    {/* LABEL & NOTE */}
-                    <td style={{ padding: '1rem 1.25rem' }}>
-                      <div style={{ fontWeight: 700, color: '#0f172a' }}>{act.label}</div>
+                    <td>
+                      <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{act.label}</div>
                       {act.note && (
-                        <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>{act.note}</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                          {act.note}
+                        </div>
                       )}
                     </td>
 
-                    {/* QUANTITY */}
-                    <td style={{ padding: '1rem 1.25rem', color: '#334155' }}>
+                    <td className="tabular-nums" style={{ color: 'var(--text-secondary)' }}>
                       {act.quantity} {act.unit}
                     </td>
 
-                    {/* CO2 EQUIVALENT */}
-                    <td style={{ padding: '1rem 1.25rem' }}>
-                      <span style={{ fontWeight: 700, color: act.co2Kg === 0 ? '#059669' : '#0f172a' }}>
+                    <td>
+                      <span
+                        className="tabular-nums"
+                        style={{
+                          fontWeight: 700,
+                          color: Number(act.co2Kg) === 0 ? 'var(--accent-primary)' : 'var(--text-primary)'
+                        }}
+                      >
                         {act.co2Kg} kg
                       </span>
                     </td>
 
-                    {/* DATE & CLOUD SYNCED INDICATOR */}
-                    <td style={{ padding: '1rem 1.25rem', color: '#64748b' }}>
+                    <td style={{ color: 'var(--text-secondary)' }}>
                       <div>{act.date}</div>
                       {typeof act.id === 'string' && (act.id.length > 25 || act.isCloudSynced) ? (
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.6875rem', color: '#16a34a', marginTop: '2px' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.7rem', color: 'var(--accent-primary)', marginTop: '2px', fontWeight: 600 }}>
                           <CheckCircle2 size={11} /> Cloud Synced
                         </div>
                       ) : null}
                     </td>
 
-                    {/* EDIT & DELETE ACTIONS */}
-                    <td style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
+                    <td style={{ textAlign: 'right' }}>
+                      <div style={{ display: 'inline-flex', gap: '0.375rem' }}>
                         <button
+                          type="button"
                           onClick={() => handleOpenEdit(act)}
-                          style={{ padding: '0.375rem', color: '#64748b', borderRadius: '0.375rem' }}
-                          title="Edit"
+                          className="icon-btn"
+                          title="Edit activity"
+                          aria-label="Edit activity"
                         >
-                          <Edit3 size={16} />
+                          <Edit3 size={15} />
                         </button>
                         <button
+                          type="button"
                           onClick={() => {
                             if (window.confirm(`Delete "${act.label}"?`)) {
                               deleteActivity(act.id);
                             }
                           }}
-                          style={{ padding: '0.375rem', color: '#ef4444', borderRadius: '0.375rem' }}
-                          title="Delete"
+                          className="icon-btn"
+                          style={{ color: '#ef4444' }}
+                          title="Delete activity"
+                          aria-label="Delete activity"
                         >
-                          <Trash2 size={16} />
+                          <Trash2 size={15} />
                         </button>
                       </div>
                     </td>
@@ -423,29 +423,16 @@ export default function ActivitiesPage() {
       {/* UI SECTION 5: ADD / EDIT ACTIVITY MODAL DIALOG                        */}
       {/* ===================================================================== */}
       {modalOpen && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.5)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 100,
-          padding: '1.5rem'
-        }}>
-          <div className="card" style={{ maxWidth: '520px', width: '100%', padding: '2rem' }}>
-            <h3 style={{ fontSize: '1.25rem', marginBottom: '0.25rem', color: '#0f172a' }}>
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={editingId ? 'Edit Activity Record' : 'Record New Carbon Activity'}>
+          <div className="card" style={{ maxWidth: '520px', width: '100%', padding: '1.75rem', maxHeight: '90vh', overflowY: 'auto' }}>
+            <h3 style={{ fontSize: '1.2rem', marginBottom: '0.25rem', color: 'var(--text-primary)' }}>
               {editingId ? 'Edit Activity Record' : 'Record New Carbon Activity'}
             </h3>
-            <p style={{ fontSize: '0.8125rem', color: '#64748b', marginBottom: '1.5rem' }}>
+            <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
               Calculated using India GHG Program 2015 & CEA factors
             </p>
 
             <form onSubmit={handleSubmit}>
-              {/* CATEGORY SELECTOR */}
               <div className="form-group">
                 <label className="form-label">Category</label>
                 <select
@@ -461,7 +448,6 @@ export default function ActivitiesPage() {
                 </select>
               </div>
 
-              {/* SUBTYPE SELECTOR */}
               <div className="form-group">
                 <label className="form-label">Mode / Type</label>
                 <select
@@ -471,16 +457,16 @@ export default function ActivitiesPage() {
                 >
                   {form.category === 'transport' && (
                     <>
-                      <option value="metro">Metro Rail (0.0125 kg/pax-km)</option>
-                      <option value="bus_city">City Bus - DTC/BEST (0.0152 kg/pax-km)</option>
+                      <option value="metro">Namma Metro (0.0125 kg/pax-km)</option>
+                      <option value="bus_city">BMTC City Bus (0.0152 kg/pax-km)</option>
+                      <option value="ev_scooter">Electric Scooter - Ather/Ola (0.012 kg/km)</option>
                       <option value="scooter_petrol">Petrol Scooter - Activa/Jupiter (0.0368 kg/km)</option>
                       <option value="bike_100cc">Bike - Splendor/Platina (0.0358 kg/km)</option>
                       <option value="bike_150cc">Bike - Pulsar/Apache 150cc (0.0458 kg/km)</option>
                       <option value="bike_bullet">Bike - Royal Enfield 350cc (0.0597 kg/km)</option>
                       <option value="auto_cng">Auto Rickshaw CNG (0.1077 kg/km)</option>
                       <option value="auto_petrol">Auto Rickshaw Petrol (0.1135 kg/km)</option>
-                      <option value="local_train">Suburban Local Train (0.009 kg/pax-km)</option>
-                      <option value="car_small_cng">Small Car CNG (0.068 kg/km)</option>
+                      <option value="car_cab_shared">Shared Uber/Ola Cab (0.065 kg/pax-km)</option>
                       <option value="car_hatchback_petrol">Hatchback Petrol - Swift/i10 (0.127 kg/km)</option>
                       <option value="car_sedan_petrol">Sedan Petrol - Dzire/City (0.153 kg/km)</option>
                       <option value="bicycle">Bicycle / Walking (0.00 kg/km)</option>
@@ -488,47 +474,57 @@ export default function ActivitiesPage() {
                   )}
                   {form.category === 'food' && (
                     <>
-                      <option value="pure_veg">Indian Vegetarian Mess Thali (1.8 kg/day)</option>
-                      <option value="jain_veg">Jain Vegetarian Day (1.6 kg/day)</option>
-                      <option value="vegan_indian">100% Plant-Based Vegan Day (1.3 kg/day)</option>
-                      <option value="occasional_nonveg">Eggitarian / Occasional Chicken Day (2.9 kg/day)</option>
-                      <option value="regular_nonveg">Regular Non-Vegetarian Day (4.8 kg/day)</option>
+                      <option value="pure_veg">Indian Vegetarian Mess Thali (1.7 kg/day)</option>
+                      <option value="jain_veg">Jain Vegetarian Day (1.5 kg/day)</option>
+                      <option value="vegan_indian">100% Plant-Based Vegan Day (1.25 kg/day)</option>
+                      <option value="occasional_nonveg">Eggitarian / Occasional Chicken Day (2.8 kg/day)</option>
+                      <option value="regular_nonveg">Regular Non-Vegetarian Day (4.6 kg/day)</option>
                     </>
                   )}
                   {form.category === 'energy' && (
                     <>
-                      <option value="hostel_room">College Hostel Room (0.720 kg/kWh)</option>
-                      <option value="hostel_ac_room">Hostel AC Room (0.720 kg/kWh)</option>
-                      <option value="pg_sharing">PG Room Shared (0.720 kg/kWh)</option>
+                      <option value="hostel_room">College Hostel Room (0.708 kg/kWh)</option>
+                      <option value="hostel_ac_room">Hostel AC Room (0.708 kg/kWh)</option>
+                      <option value="pg_sharing">PG Room Shared (0.708 kg/kWh)</option>
                       <option value="rooftop_solar">Campus Solar (0.045 kg/kWh)</option>
                     </>
                   )}
                   {form.category === 'shopping' && (
                     <>
-                      <option value="thrift_clothes">Thrifted / Secondhand Clothes (0.9 kg/item)</option>
-                      <option value="clothing_desi">New Kurta / Cotton Shirt (8.5 kg/item)</option>
-                      <option value="books_photocopy">Notes & Standard Textbooks (1.2 kg/bundle)</option>
+                      <option value="thrift_clothes">Thrifted / Secondhand Clothes (0.8 kg/item)</option>
+                      <option value="clothing_desi">New Kurta / Cotton Shirt (7.5 kg/item)</option>
+                      <option value="books_photocopy">Notes & Standard Textbooks (1.0 kg/bundle)</option>
+                      <option value="electronics">Mobile / Electronics Accessory (68.0 kg/item)</option>
                     </>
                   )}
                   {form.category === 'waste' && (
                     <>
-                      <option value="kabadiwala_recycled">Sorted to Kabadiwala (0.06 kg/kg)</option>
-                      <option value="hostel_compost">Mess Wet Waste Composted (0.04 kg/kg)</option>
-                      <option value="municipal_dump">Municipal Landfill Dump (0.62 kg/kg)</option>
+                      <option value="kabadiwala_recycled">Sorted to Kabadiwala (0.05 kg/kg)</option>
+                      <option value="hostel_compost">Mess Wet Waste Composted (0.035 kg/kg)</option>
+                      <option value="municipal_dump">Municipal Landfill Dump (0.60 kg/kg)</option>
                     </>
                   )}
                 </select>
               </div>
 
-              {/* COMMUTE DISTANCE GOING AND COMING INPUTS */}
               {form.category === 'transport' && (
-                <div style={{ backgroundColor: '#f8fafc', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0', marginBottom: '1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.8125rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.75rem' }}>
-                    <ArrowRightLeft size={15} color="#059669" /> Commute Distance (Going & Coming)
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    padding: '0.875rem',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-color)',
+                    marginBottom: '1rem'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.625rem' }}>
+                    <ArrowRightLeft size={14} color="var(--accent-primary)" /> Commute Distance (Going & Coming)
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                     <div>
-                      <label style={{ fontSize: '0.75rem', color: '#475569', fontWeight: 600 }}>Going (km):</label>
+                      <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '0.25rem' }}>
+                        Going (km):
+                      </label>
                       <input
                         type="number"
                         min="0.1"
@@ -539,7 +535,9 @@ export default function ActivitiesPage() {
                       />
                     </div>
                     <div>
-                      <label style={{ fontSize: '0.75rem', color: '#475569', fontWeight: 600 }}>Coming (km):</label>
+                      <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '0.25rem' }}>
+                        Coming (km):
+                      </label>
                       <input
                         type="number"
                         min="0.1"
@@ -550,13 +548,12 @@ export default function ActivitiesPage() {
                       />
                     </div>
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600, marginTop: '0.5rem', textAlign: 'right' }}>
+                  <div className="tabular-nums" style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', fontWeight: 700, marginTop: '0.5rem', textAlign: 'right' }}>
                     Round-Trip Total: {form.quantity} km
                   </div>
                 </div>
               )}
 
-              {/* NON-TRANSPORT QUANTITY AND UNIT */}
               {form.category !== 'transport' && (
                 <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem' }}>
                   <div className="form-group">
@@ -578,26 +575,24 @@ export default function ActivitiesPage() {
                       disabled
                       value={form.unit}
                       className="form-input"
-                      style={{ backgroundColor: '#f1f5f9' }}
+                      style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
                     />
                   </div>
                 </div>
               )}
 
-              {/* DESCRIPTION / ROUTE INPUT */}
               <div className="form-group">
                 <label className="form-label">Description / Route</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Metro from Rajiv Chowk to Hauz Khas"
+                  placeholder="e.g. Namma Metro from National College to Indiranagar"
                   value={form.label}
                   onChange={(e) => setForm({ ...form, label: e.target.value })}
                   className="form-input"
                 />
               </div>
 
-              {/* DATE PICKER */}
               <div className="form-group">
                 <label className="form-label">Date</label>
                 <input
@@ -609,8 +604,7 @@ export default function ActivitiesPage() {
                 />
               </div>
 
-              {/* MODAL ACTIONS */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.25rem' }}>
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
@@ -618,10 +612,7 @@ export default function ActivitiesPage() {
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="btn-primary"
-                >
+                <button type="submit" className="btn-primary">
                   {editingId ? 'Update Activity' : 'Save Activity'}
                 </button>
               </div>
@@ -629,7 +620,6 @@ export default function ActivitiesPage() {
           </div>
         </div>
       )}
-
     </div>
   );
 }

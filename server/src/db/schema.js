@@ -146,3 +146,23 @@ export const demoActivities = pgTable('demo_activities', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 });
 
+// 9. Persistent AI Climate Recommendations per Student
+export const recommendations = pgTable('recommendations', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  recKey: varchar('rec_key', { length: 60 }).notNull(),
+  title: varchar('title', { length: 200 }).notNull(),
+  category: varchar('category', { length: 30 }).notNull(),
+  impactKg: numeric('impact_kg', { precision: 8, scale: 2 }).notNull(),
+  costSavings: varchar('cost_savings', { length: 150 }).notNull(),
+  difficulty: varchar('difficulty', { length: 30 }).notNull().default('Easy'),
+  summary: text('summary').notNull(),
+  sourceRef: varchar('source_ref', { length: 200 }).notNull(),
+  status: varchar('status', { length: 20 }).notNull().default('active'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+}, (table) => [
+  uniqueIndex('idx_recommendations_user_key').on(table.userId, table.recKey),
+  index('idx_recommendations_user_status').on(table.userId, table.status)
+]);
+

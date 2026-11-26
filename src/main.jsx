@@ -5,15 +5,18 @@ import App from './App';
 import './index.css';
 import { AuthProvider } from './context/AuthContext';
 import { CarbonProvider } from './context/CarbonContext';
+import { ThemeProvider } from './context/ThemeContext';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
-      <AuthProvider>
-        <CarbonProvider>
-          <App />
-        </CarbonProvider>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <CarbonProvider>
+            <App />
+          </CarbonProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </BrowserRouter>
   </React.StrictMode>
 );

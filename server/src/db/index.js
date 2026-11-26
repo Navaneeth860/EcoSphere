@@ -26,6 +26,11 @@ export const pool = new Pool({
   connectionTimeoutMillis: 10000
 });
 
+// Prevent unhandled 'error' events on idle Supabase pool clients (e.g. ECONNRESET) from crashing Node
+pool.on('error', (err) => {
+  console.warn('⚠️ PostgreSQL pool idle client error (auto-recovering):', err.message);
+});
+
 export const db = drizzle(pool);
 
 export async function checkDatabaseHealth() {

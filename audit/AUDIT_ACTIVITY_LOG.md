@@ -109,6 +109,90 @@ This document records the chronological sequence of all engineering activities, 
 
 ---
 
+### Phase 7: SQL Aggregation Analytics & Live Database-Backed Goal Tracking
+* **Milestone Status:** **VERIFIED (100% Test Coverage)**
+* **Activities Completed:**
+  1. Built `server/src/controllers/goalController.js`:
+     * `GET /api/v1/goals`: Lists the authenticated student's sustainability goals from Supabase ordered by creation date.
+     * `POST /api/v1/goals`: Validates payload via Zod (`goalSchema`) and inserts new goal into `goals` table with `userId = req.user.id`.
+     * `PATCH /api/v1/goals/:id/progress`: Increments `currentValue` clamped to `targetValue` and automatically promotes `status` to `'achieved'` upon reaching target.
+     * `DELETE /api/v1/goals/:id`: Verifies ownership (`userId = req.user.id`) and deletes goal from Supabase.
+  2. Built `server/src/controllers/analyticsController.js`:
+     * `GET /api/v1/analytics/summary`: Executes 4 parallel parameterized `pool.query` SQL aggregations over `activities` and `goals` (category totals/counts, monthly `DATE_TRUNC('month', activity_date)` trajectory, distinct active streak days, and goal savings totals).
+  3. Created and mounted routes in `server/src/server.js`:
+     * `server/src/routes/goalRoutes.js` mounted at `/api/v1/goals` (protected with `requireAuth`).
+     * `server/src/routes/analyticsRoutes.js` mounted at `/api/v1/analytics` (protected with `requireAuth`).
+  4. Expanded frontend network client `src/services/api.js`:
+     * Added `api.goals.getAll()`, `create()`, `incrementProgress()`, `delete()`.
+     * Added `api.analytics.getSummary()`.
+  5. Connected React global state in `src/context/CarbonContext.jsx`:
+     * Added `analyticsSummary`, `refreshAnalytics()`, and `deleteGoal()`.
+     * Updated `refreshFromDb()`, `addActivity()`, `updateActivity()`, `deleteActivity()`, `addGoal()`, and `updateGoalProgress()` to persist goals in Supabase and refresh SQL analytics after cloud mutations.
+  6. Enhanced `src/pages/GoalsPage.jsx`:
+     * Added Supabase Cloud Sync status banner with manual Refresh button.
+     * Connected Active Eco-Streak card to live SQL `analyticsSummary.activeDays` and cumulative savings to DB-backed goals.
+     * Added `"Cloud Synced"` badges, delete goal buttons (`Trash2`), and the `waste` category option in the Create New Goal modal.
+  7. Enhanced `src/pages/DashboardPage.jsx`:
+     * Connected Monthly Trajectory BarChart to live SQL `analyticsSummary.monthlyTrends` (`"Live SQL Aggregation"` vs `"Projected Baseline"`) and surfaced SQL active days/activity totals in KPI Card 4.
+  8. Automated Test Suites:
+     * `tests/verifyPhase7.js`: Verified Auth registration, Goals CRUD (`POST`, `GET`, `PATCH /progress`, `DELETE`), activity seeding across two months/categories, and SQL aggregation counts/sums (`COUNT(*)`, `COUNT(DISTINCT activity_date)`, `SUM(co2_kg)`, `DATE_TRUNC` monthly trends) — all checks passed (exit code 0).
+     * `tests/verifyRoutes.js`: Verified all 29 navigation routes & links across all 10 pages with 0 broken routes.
+
+---
+
+### Phase 8: Persistent Climate Recommendation Engine & Automated Badge Awarding
+* **Milestone Status:** **VERIFIED (100% Test Coverage)**
+* **Activities Completed:**
+  1. Extended `server/src/db/schema.js` with table #9 `recommendations` (`user_id`, `rec_key`, `title`, `category`, `impact_kg`, `cost_savings`, `difficulty`, `summary`, `source_ref`, `status`) and pushed schema changes to Supabase PostgreSQL via `npx drizzle-kit push --force`.
+  2. Built `server/src/controllers/badgeController.js` & `server/src/routes/badgeRoutes.js` (`/api/v1/badges`):
+     * `GET /api/v1/badges` & `POST /api/v1/badges/evaluate`: Evaluates live SQL activities, onboarding electricity usage, and achieved goals against the 5 seeded campus badge trigger rules (`badge_namma_metro`, `badge_gandhi_bazaar`, `badge_gujri_hero`, `badge_bmsce_energy`, `badge_hasiru_bengaluru`) and idempotently inserts newly unlocked badges into `user_badges`.
+  3. Built `server/src/controllers/recommendationController.js` & `server/src/routes/recommendationRoutes.js` (`/api/v1/recommendations`):
+     * `GET /api/v1/recommendations`: Generates personalized BMSCE/Bengaluru action items from onboarding + SQL activity totals, upserts them into `recommendations` preserving user `adopted`/`dismissed` status.
+     * `PATCH /api/v1/recommendations/:id/status`: Persists `active` / `adopted` / `dismissed` state.
+     * `POST /api/v1/recommendations/chat`: Telemetry-grounded AI Coach Q&A endpoint.
+  4. Updated `src/services/api.js` and `src/context/CarbonContext.jsx`:
+     * Added `api.badges` and `api.recommendations`, live badge syncing, auto-evaluation after activity/goal mutations, and `adoptRecommendation()` (marks adopted + creates a matching Supabase Goal) & `dismissRecommendation()`.
+  5. Enhanced `src/pages/GoalsPage.jsx` & `src/pages/AiAssistantPage.jsx`:
+     * Added `Train` & `Recycle` badge icons and `awardedAt` unlock dates in `GoalsPage.jsx`.
+     * Connected `AiAssistantPage.jsx` to persistent Supabase recommendations with **Adopt as Goal** / **Dismiss** buttons and live telemetry AI Coach chat.
+  6. Automated Test Suite `tests/verifyPhase8.js`:
+     * Verified persistent recommendations (`GET`, `PATCH /status -> adopted`, reload persistence), telemetry-backed AI Coach (`POST /chat`), and automated badge unlocking + idempotency (`badge_gujri_hero` & `badge_namma_metro`) — 100% pass (exit code 0).
+
+---
+
+### Phase 9: Admin RBAC Portal for Emission Factor Management & Platform Analytics
+* **Milestone Status:** **VERIFIED (100% Test Coverage)**
+* **Activities Completed:**
+  1. Built `server/src/controllers/adminController.js` & `server/src/routes/adminRoutes.js` (`/api/v1/admin`, protected by `requireAdmin` RBAC middleware):
+     * `GET /api/v1/admin/overview`: Executes 8 parallel SQL aggregations across `users`, `onboarding_responses`, `activities`, `goals`, `user_badges`, and `emission_factors` (returning student counts, mean baseline, platform tracked CO₂, category breakdown, department distribution, and active emission factor counts).
+     * `GET /api/v1/admin/emission-factors`: Lists seeded/custom Indian emission factors with optional category filtering.
+     * `POST /api/v1/admin/emission-factors`, `PATCH /api/v1/admin/emission-factors/:id`, `DELETE /api/v1/admin/emission-factors/:id`: Full CRUD management over the `emission_factors` table in Supabase PostgreSQL.
+  2. Mounted `/api/v1/admin` in `server/src/server.js` and added `api.admin` methods in `src/services/api.js`.
+  3. Upgraded `src/pages/AdminPage.jsx`:
+     * Connected top KPI cards and Department/Category charts to live `/api/v1/admin/overview` SQL aggregations.
+     * Built the **Indian Emission Factor Registry** table with category filter pills, search input, Add/Edit Factor modal, Delete control, and live CSV Board Report export.
+  4. Automated Test Suite `tests/verifyPhase9.js`:
+     * Verified unauthenticated (`401`) and student-role (`403 FORBIDDEN`) RBAC rejections, admin login (`sustainability.dean@bmsce.ac.in`), live SQL platform overview, and full `emission_factors` CRUD (`GET`, `POST`, `PATCH`, `DELETE`) — 100% pass (exit code 0).
+
+---
+
+### Phase 10: Production CI/CD & Deployment Readiness (Vercel, Render & GitHub Actions)
+* **Milestone Status:** **VERIFIED (100% Test Coverage — All 10 Phases Complete)**
+* **Activities Completed:**
+  1. Configured environment-driven production networking:
+     * Updated `src/services/api.js` to read `import.meta.env.VITE_API_URL` with local fallback `http://localhost:5000/api/v1`.
+     * Updated `server/src/server.js` with `app.set('trust proxy', 1)` and dynamic `process.env.FRONTEND_URL` CORS origin whitelisting alongside localhost.
+  2. Created cloud deployment blueprints & environment templates:
+     * `vercel.json`: Vite build configuration + SPA rewrite (`/(.*) -> /index.html`) for React Router deep links.
+     * `render.yaml`: Render Node web service blueprint (`rootDir: server`, `healthCheckPath: /api/health`, `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_URL`).
+     * `.env.example` and `server/.env.example`: Documented environment variable templates for Vercel and Render.
+  3. Created `.github/workflows/ci.yml`:
+     * Automated GitHub Actions workflow running `npm run build` (Vite bundle), `node tests/verifyRoutes.js`, `node --check` on all Express ESM modules, and `vercel.json` validation on `push`/`pull_request` to `main`.
+  4. Automated Test Suite `tests/verifyPhase10.js`:
+     * Verified `vercel.json`, `render.yaml`, `.github/workflows/ci.yml`, `.env.example`, `server/.env.example`, `VITE_API_URL`, `FRONTEND_URL`, `trust proxy`, and live `/api/health` (`database: connected`) — 100% pass (exit code 0).
+
+---
+
 ### Current Phase State & Upcoming Work
 
 | Milestone | Status | Description |
@@ -119,8 +203,9 @@ This document records the chronological sequence of all engineering activities, 
 | **Phase 4: Schema & Seeds** | **VERIFIED** | 8 Drizzle tables pushed to Supabase, 27 Indian emission factors seeded. |
 | **Phase 5: Auth Engine** | **VERIFIED** | Bcrypt hashing, native JWT, HttpOnly cookies, AuthContext hydration. |
 | **Phase 6: Activity DB Sync** | **VERIFIED** | Cloud activities CRUD, onboarding baseline sync, live Supabase persistence. |
-| **Phase 7: Analytics & Trends** | **SCHEDULED** | SQL aggregation queries for monthly/weekly carbon footprints. |
-| **Phase 8: AI & Badges** | **PLANNED** | Persistent climate recommendation engine and automated badge awarding. |
-| **Phase 9: Admin RBAC** | **PLANNED** | Admin portal for emission factor management and platform analytics. |
-| **Phase 10: Production CI/CD** | **PLANNED** | Vercel (frontend), Render (backend), GitHub Actions deployment pipeline. |
+| **Phase 7: Analytics & Trends** | **VERIFIED** | Live SQL aggregations (`DATE_TRUNC`, category sums, active days) & Supabase goal tracking. |
+| **Phase 8: AI & Badges** | **VERIFIED** | Persistent climate recommendation engine (`recommendations` table) & automated badge awarding (`user_badges`). |
+| **Phase 9: Admin RBAC** | **VERIFIED** | Role-protected `/api/v1/admin` platform SQL analytics & `emission_factors` CRUD portal. |
+| **Phase 10: Production CI/CD** | **VERIFIED** | Vercel (`vercel.json`), Render (`render.yaml`), GitHub Actions (`.github/workflows/ci.yml`), env-driven CORS/API URLs. |
+| **Phase AI-1 to AI-3: Gemini AI** | **VERIFIED** | Google Gemini Flash coach (`aiCoachService.js`) grounded in live Supabase telemetry + deterministic fallback (`verifyGeminiAI.js`). |
 

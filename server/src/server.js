@@ -45,10 +45,15 @@ import express from 'express';
 import cors from 'cors';
 import { pool, db, checkDatabaseHealth } from './db/index.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { checkGeminiHealth } from './services/aiCoachService.js';
 import { emissionFactors } from './db/schema.js';
 import authRoutes from './routes/authRoutes.js';
 import activityRoutes from './routes/activityRoutes.js';
 import onboardingRoutes from './routes/onboardingRoutes.js';
+import goalRoutes from './routes/goalRoutes.js';
+import analyticsRoutes from './routes/analyticsRoutes.js';
+import badgeRoutes from './routes/badgeRoutes.js';
+import recommendationRoutes from './routes/recommendationRoutes.js';
 
 // ============================================================================
 // SERVER INITIALIZATION & GLOBAL MIDDLEWARE
@@ -56,9 +61,26 @@ import onboardingRoutes from './routes/onboardingRoutes.js';
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Trust reverse proxy headers (Render / Vercel HTTPS termination)
+app.set('trust proxy', 1);
+
 // Enable Cross-Origin Resource Sharing with credentials for HttpOnly cookies
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  ...(process.env.FRONTEND_URL
+    ? process.env.FRONTEND_URL.split(',').map((u) => u.trim()).filter(Boolean)
+    : [])
+];
+
 app.use(cors({
-  origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+  origin: (origin, callback) => {
+    // Allow non-browser / health-check requests with no Origin header or whitelisted origins
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error(`CORS blocked origin: ${origin}`));
+  },
   credentials: true
 }));
 app.use(express.json());
@@ -91,20 +113,35 @@ async function initDemoTable() {
 
 /**
  * GET /api/health
- * Returns service status, environment, and live PostgreSQL connection verification.
+ * Returns service status, environment, live PostgreSQL connection, and Gemini API status.
  */
-app.get('/api/health', async (req, res, next) => {
+app.get('/api/health', async (req, res) => {
+  const forceRefresh = req.query.refresh === '1';
+  const dbStart = Date.now();
+
+  let database;
   try {
-    const health = await checkDatabaseHealth();
-    res.json({
-      success: true,
-      service: 'EcoSphere API Engine',
-      environment: process.env.NODE_ENV || 'development',
-      database: health
-    });
+    const dbHealth = await checkDatabaseHealth();
+    database = {
+      ...dbHealth,
+      latencyMs: Date.now() - dbStart
+    };
   } catch (err) {
-    next(err);
+    database = {
+      connected: false,
+      error: err?.message || 'Database unreachable'
+    };
   }
+
+  const gemini = await checkGeminiHealth(forceRefresh);
+
+  res.json({
+    success: true,
+    service: 'EcoSphere API Engine',
+    environment: process.env.NODE_ENV || 'development',
+    database,
+    gemini
+  });
 });
 
 /**
@@ -216,6 +253,10 @@ app.get('/api/emission-factors', async (req, res, next) => {
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/activities', activityRoutes);
 app.use('/api/v1/onboarding', onboardingRoutes);
+app.use('/api/v1/goals', goalRoutes);
+app.use('/api/v1/analytics', analyticsRoutes);
+app.use('/api/v1/badges', badgeRoutes);
+app.use('/api/v1/recommendations', recommendationRoutes);
 
 // ============================================================================
 // SECTION 5: CENTRALIZED ERROR HANDLING MIDDLEWARE

@@ -3,102 +3,97 @@
  * FILE: src/pages/SimulatorPage.jsx
  * MODULE: Interactive What-If Carbon Scenario Simulator
  * ============================================================================
- * 
+ *
  * DESCRIPTION:
- *   This page provides an interactive decision lab where students can test
- *   lifestyle modifications (increasing public transit days, adopting vegetarian
- *   mess meals, conserving electricity, or recycling scrap to kabadiwalas).
- *   It calculates projected CO2 reductions and updates live comparison charts.
- * 
+ *   Interactive decision lab where students test lifestyle modifications
+ *   (increasing public transit days, adopting vegetarian mess meals,
+ *   conserving electricity, or recycling scrap to kabadiwalas) and inspect
+ *   projected CO2 reductions and live comparison charts.
+ *
  * WHAT IS INSIDE THIS FILE:
- *   - SimulatorPage Component:
- *       * State variables for 4 reduction levers (Metro days, diet choice, power, recycling)
- *       * Real-time savings mathematical models for commute, diet, power, and waste
- *       * Percentage reduction and Peepal/Neem tree equivalent calculations
- *       * Recharts BarChart dataset comparing Current Baseline vs Simulated Scenario
- *       * Reset handler to restore default lever values
- *       * 4 Interactive lever input cards (range sliders and dropdowns)
- *       * Projected Annual Reduction summary hero card with comparative metrics
- *       * Component-by-component comparison SVG bar chart
- * 
- * WHERE TO EDIT IN THIS FILE:
- *   - To adjust default lever initial values -> Edit lines 45-50.
- *   - To adjust commute savings formula -> Edit Commute Savings Block (around line 55).
- *   - To adjust diet savings equations -> Edit Diet Savings Block (around line 60).
- *   - To adjust electricity savings formula -> Edit Energy Savings Block (around line 70).
- *   - To adjust waste recycling savings -> Edit Waste Savings Block (around line 75).
- *   - To modify comparison categories in chart -> Edit comparisonData array (lines 80-105).
- *   - To modify slider ranges (min, max, step) -> Edit UI Section 2 (lines 150-230).
+ *   - Compact SectionHeader with Reset Default Levers button
+ *   - 4 Interactive lifestyle decision lever cards
+ *   - Projected Annual Reduction featured card with comparative baseline tiles
+ *   - Theme-aware Recharts comparison bar chart
  * ============================================================================
  */
 
 import React, { useState } from 'react';
-import { 
-  Sliders, 
-  RotateCcw, 
-  TreePine, 
-  CheckCircle2, 
-  TrendingDown, 
-  Train, 
-  AlertCircle, 
-  ArrowRightLeft 
-} from 'lucide-react';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+import { RotateCcw } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  ComposedChart,
+  Area,
+  Line,
+  Legend,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid
+} from 'recharts';
 import { useCarbon } from '../context/CarbonContext';
-import { INDIA_EMISSION_FACTORS, getTreeEquivalents } from '../services/carbonEngine';
+import { useTheme } from '../context/ThemeContext';
+import { getTreeEquivalents, INDIA_EMISSION_FACTORS } from '../services/carbonEngine';
+import SectionHeader from '../components/ui/SectionHeader';
+import StatusBadge from '../components/ui/StatusBadge';
 
 export default function SimulatorPage() {
-
   // ============================================================================
-  // HOOKS: USER CURRENT BASELINE STATE
+  // HOOKS: USER CURRENT BASELINE STATE & THEME
   // ============================================================================
   const { baseline } = useCarbon();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+  const simColor = isDark ? '#34D399' : '#009B70';
+  const baselineColor = isDark ? '#60A5FA' : '#2563EB';
+  const cardSurface = isDark ? '#0F1C18' : '#FFFFFF';
 
   // ============================================================================
   // LOCAL COMPONENT STATE: 4 LIFESTYLE DECISION LEVERS
   // ============================================================================
-  const [metroDays, setMetroDays] = useState(3);                       // Days/week shifted to Namma Metro or BMTC
-  const [dietCommitment, setDietCommitment] = useState('veg_all_week'); // Diet choice option
-  const [hostelPowerSavingKwh, setHostelPowerSavingKwh] = useState(15); // Monthly units saved
-  const [kabadiwalaRecyclingKg, setKabadiwalaRecyclingKg] = useState(4);// Monthly scrap diverted
+  const [metroDays, setMetroDays] = useState(3);
+  const [dietCommitment, setDietCommitment] = useState('veg_all_week');
+  const [hostelPowerSavingKwh, setHostelPowerSavingKwh] = useState(15);
+  const [kabadiwalaRecyclingKg, setKabadiwalaRecyclingKg] = useState(4);
 
   // ============================================================================
-  // SAVINGS FORMULA 1: COMMUTE TRANSIT SHIFT
-  // Replacing 3 days/week * 18 km round trip from petrol scooter (0.0368) to Metro (0.0125)
-  // Per day saved: 17 km * (0.0368 - 0.0125) = ~0.413 kg * 36 weeks * metroDays
+  // SAVINGS FORMULAS (DERIVED DIRECTLY FROM INDIA_EMISSION_FACTORS)
   // ============================================================================
-  const commuteSavedKg = Math.round(metroDays * 36 * 17 * (0.0368 - 0.0125));
+  const scooterToMetroDelta =
+    INDIA_EMISSION_FACTORS.transport.scooter_petrol.factor -
+    INDIA_EMISSION_FACTORS.transport.metro.factor;
+  const commuteSavedKg = Math.round(metroDays * 36 * 17 * scooterToMetroDelta);
 
-  // ============================================================================
-  // SAVINGS FORMULA 2: CAMPUS MESS DIET SWITCH
-  // Difference between non-veg day (2.8 kg) and vegetarian day (1.7 kg) = 1.1 kg saved/day
-  // ============================================================================
+  const nonVegToVegDelta =
+    INDIA_EMISSION_FACTORS.food.occasional_nonveg.factor -
+    INDIA_EMISSION_FACTORS.food.pure_veg.factor;
+  const vegToVeganDelta =
+    INDIA_EMISSION_FACTORS.food.pure_veg.factor -
+    INDIA_EMISSION_FACTORS.food.vegan_indian.factor;
+
   let dietSavedKg = 0;
   if (dietCommitment === 'meatless_tuesday') {
-    dietSavedKg = Math.round(1.1 * 52); // ~57 kg
+    dietSavedKg = Math.round(nonVegToVegDelta * 52);
   } else if (dietCommitment === 'veg_all_week') {
-    dietSavedKg = Math.round(1.1 * 365); // ~400 kg
+    dietSavedKg = Math.round(nonVegToVegDelta * 365);
   } else if (dietCommitment === 'jain_or_vegan') {
-    dietSavedKg = Math.round(0.5 * 365); // ~182 kg
+    dietSavedKg = Math.round(vegToVeganDelta * 365);
   }
 
-  // ============================================================================
-  // SAVINGS FORMULA 3: RESIDENTIAL HOSTEL ELECTRICITY (CEA GRID FACTOR: 0.720)
-  // ============================================================================
-  const energySavedKg = Math.round(hostelPowerSavingKwh * 12 * 0.720);
-
-  // ============================================================================
-  // SAVINGS FORMULA 4: SOLID WASTE RECYCLING TO KABADIWALA (RADDI SHOP)
-  // Diverting scrap from landfill (0.62 kg/kg) to recycling (0.06 kg/kg) = 0.56 kg saved
-  // ============================================================================
-  const wasteSavedKg = Math.round(kabadiwalaRecyclingKg * 12 * (0.62 - 0.06));
+  const energySavedKg = Math.round(
+    hostelPowerSavingKwh * 12 * INDIA_EMISSION_FACTORS.energy.hostel_room.factor
+  );
+  const wasteDelta =
+    INDIA_EMISSION_FACTORS.waste.municipal_dump.factor -
+    INDIA_EMISSION_FACTORS.waste.kabadiwala_recycled.factor;
+  const wasteSavedKg = Math.round(kabadiwalaRecyclingKg * 12 * wasteDelta);
 
   // ============================================================================
   // TOTAL PROJECTED REDUCTIONS & BENCHMARKS
   // ============================================================================
   const totalProjectedSavings = commuteSavedKg + dietSavedKg + energySavedKg + wasteSavedKg;
   const simulatedFootprint = Math.max(300, baseline.total - totalProjectedSavings);
-  const percentageCut = Math.round((totalProjectedSavings / baseline.total) * 100);
+  const percentageCut = baseline.total > 0 ? Math.round((totalProjectedSavings / baseline.total) * 100) : 0;
   const treesEquiv = getTreeEquivalents(totalProjectedSavings);
 
   // ============================================================================
@@ -106,7 +101,7 @@ export default function SimulatorPage() {
   // ============================================================================
   const comparisonData = [
     {
-      category: 'Total Footprint',
+      category: 'Total',
       Current: baseline.total,
       Simulated: simulatedFootprint
     },
@@ -116,25 +111,22 @@ export default function SimulatorPage() {
       Simulated: Math.max(0, baseline.breakdown.transport - commuteSavedKg)
     },
     {
-      category: 'Hostel Diet',
+      category: 'Diet',
       Current: baseline.breakdown.food,
       Simulated: Math.max(0, baseline.breakdown.food - dietSavedKg)
     },
     {
-      category: 'Hostel Power',
+      category: 'Power',
       Current: baseline.breakdown.energy,
       Simulated: Math.max(0, baseline.breakdown.energy - energySavedKg)
     },
     {
-      category: 'Shopping & Waste',
+      category: 'Waste/Shop',
       Current: baseline.breakdown.shopping + baseline.breakdown.waste,
       Simulated: Math.max(0, (baseline.breakdown.shopping + baseline.breakdown.waste) - wasteSavedKg)
     }
   ];
 
-  // ============================================================================
-  // EVENT HANDLER: RESET LEVERS TO DEFAULT
-  // ============================================================================
   const handleReset = () => {
     setMetroDays(3);
     setDietCommitment('veg_all_week');
@@ -142,59 +134,60 @@ export default function SimulatorPage() {
     setKabadiwalaRecyclingKg(4);
   };
 
+  const tooltipStyle = {
+    backgroundColor: 'var(--chart-tooltip-bg)',
+    border: '1px solid var(--chart-tooltip-border)',
+    borderRadius: '10px',
+    color: 'var(--text-primary)',
+    boxShadow: 'var(--shadow-md)',
+    fontSize: '0.8125rem'
+  };
+
   return (
-    <div className="container" style={{ paddingTop: '2.5rem', paddingBottom: '4rem' }}>
-      
+    <div className="container" style={{ paddingTop: '1.5rem', paddingBottom: '4rem' }}>
+
       {/* ===================================================================== */}
       {/* UI SECTION 1: HEADER & RESET CONTROL BUTTON                           */}
       {/* ===================================================================== */}
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: '1rem',
-        marginBottom: '2rem'
-      }}>
-        <div>
-          <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Interactive Decision Lab
-          </span>
-          <h1 style={{ fontSize: '2.25rem', color: '#0f172a' }}>What-If Carbon Reduction Simulator</h1>
-          <p style={{ fontSize: '0.9375rem', color: '#64748b' }}>
-            Simulate realistic Indian student lifestyle changes backed by India GHG Program & CEA factors.
-          </p>
-        </div>
+      <SectionHeader
+        compact
+        eyebrow="Interactive Decision Lab"
+        title="What-If Carbon Reduction Simulator"
+        subtitle="Simulate realistic Indian student lifestyle changes backed by India GHG Program & CEA factors."
+        actions={
+          <button type="button" onClick={handleReset} className="btn-secondary">
+            <RotateCcw size={15} />
+            <span>Reset Default Levers</span>
+          </button>
+        }
+      />
 
-        <button onClick={handleReset} className="btn-secondary">
-          Reset Default Levers
-        </button>
-      </div>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
+          gap: '1.5rem',
+          alignItems: 'start'
+        }}
+      >
 
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-        gap: '2rem',
-        alignItems: 'start'
-      }}>
-        
         {/* =================================================================== */}
         {/* UI SECTION 2: 4 LIFESTYLE DECISION LEVER CARDS                      */}
         {/* =================================================================== */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+
           {/* LEVER CARD 1: METRO COMMUTE SHIFT */}
           <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-              <h3 style={{ fontSize: '1.05rem', color: '#0f172a' }}>1. Shift Commute to Metro / City Bus</h3>
-              <span className="badge badge-blue">+{commuteSavedKg} kg saved/yr</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', gap: '0.5rem' }}>
+              <h3 style={{ fontSize: '1rem', color: 'var(--text-primary)' }}>1. Shift Commute to Metro / City Bus</h3>
+              <StatusBadge variant="blue">+{commuteSavedKg} kg/yr</StatusBadge>
             </div>
-            <p style={{ fontSize: '0.8125rem', color: '#64748b', marginBottom: '1rem' }}>
+            <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '0.875rem' }}>
               Replace petrol scooter (Activa) or solo car days with Metro Rail / Public Bus:
             </p>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', fontWeight: 700, color: '#059669', marginBottom: '0.25rem' }}>
-              <span>{metroDays} days / week via Metro</span>
-              <span style={{ color: '#64748b', fontWeight: 400 }}>Save on petrol & congestion</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', fontWeight: 700, color: 'var(--accent-primary)', marginBottom: '0.35rem' }}>
+              <span className="tabular-nums">{metroDays} days / week via Metro</span>
+              <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Save on petrol & traffic</span>
             </div>
             <input
               type="range"
@@ -202,17 +195,17 @@ export default function SimulatorPage() {
               max="5"
               value={metroDays}
               onChange={(e) => setMetroDays(Number(e.target.value))}
-              style={{ width: '100%', accentColor: '#059669' }}
+              style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
             />
           </div>
 
           {/* LEVER CARD 2: CANTEEN MESS DIETARY SWITCH */}
           <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-              <h3 style={{ fontSize: '1.05rem', color: '#0f172a' }}>2. Campus Mess Dietary Switch</h3>
-              <span className="badge badge-emerald">+{dietSavedKg} kg saved/yr</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', gap: '0.5rem' }}>
+              <h3 style={{ fontSize: '1rem', color: 'var(--text-primary)' }}>2. Campus Mess Dietary Switch</h3>
+              <StatusBadge variant="emerald">+{dietSavedKg} kg/yr</StatusBadge>
             </div>
-            <p style={{ fontSize: '0.8125rem', color: '#64748b', marginBottom: '1rem' }}>
+            <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '0.875rem' }}>
               Opt for vegetarian hostel thali and reduce poultry/mutton frequency:
             </p>
             <select
@@ -229,16 +222,18 @@ export default function SimulatorPage() {
 
           {/* LEVER CARD 3: HOSTEL ELECTRICITY CONSERVATION */}
           <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-              <h3 style={{ fontSize: '1.05rem', color: '#0f172a' }}>3. Hostel Power Conservation (CEA)</h3>
-              <span className="badge badge-amber">+{energySavedKg} kg saved/yr</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', gap: '0.5rem' }}>
+              <h3 style={{ fontSize: '1rem', color: 'var(--text-primary)' }}>3. Hostel Power Conservation (CEA)</h3>
+              <StatusBadge variant="amber">+{energySavedKg} kg/yr</StatusBadge>
             </div>
-            <p style={{ fontSize: '0.8125rem', color: '#64748b', marginBottom: '1rem' }}>
-              Turn off cooler/geysers when leaving, switch to LED lamps, and power off idle monitors:
+            <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '0.875rem' }}>
+              Turn off coolers/geysers when leaving, switch to LED lamps, and power off idle monitors:
             </p>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', fontWeight: 700, color: '#d97706', marginBottom: '0.25rem' }}>
-              <span>{hostelPowerSavingKwh} units (kWh) saved / month</span>
-              <span style={{ color: '#64748b', fontWeight: 400 }}>Save ₹{Math.round(hostelPowerSavingKwh * 8)} on electricity</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', fontWeight: 700, color: '#f59e0b', marginBottom: '0.35rem' }}>
+              <span className="tabular-nums">{hostelPowerSavingKwh} units (kWh) saved / mo</span>
+              <span className="tabular-nums" style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
+                Save ₹{Math.round(hostelPowerSavingKwh * 8)}/mo
+              </span>
             </div>
             <input
               type="range"
@@ -247,22 +242,22 @@ export default function SimulatorPage() {
               step="5"
               value={hostelPowerSavingKwh}
               onChange={(e) => setHostelPowerSavingKwh(Number(e.target.value))}
-              style={{ width: '100%', accentColor: '#d97706' }}
+              style={{ width: '100%', accentColor: '#f59e0b' }}
             />
           </div>
 
           {/* LEVER CARD 4: KABADIWALA SCRAP RECYCLING */}
           <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-              <h3 style={{ fontSize: '1.05rem', color: '#0f172a' }}>4. Scrap to Kabadiwala / Raddi</h3>
-              <span className="badge badge-purple">+{wasteSavedKg} kg saved/yr</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', gap: '0.5rem' }}>
+              <h3 style={{ fontSize: '1rem', color: 'var(--text-primary)' }}>4. Scrap to Kabadiwala / Raddi</h3>
+              <StatusBadge variant="purple">+{wasteSavedKg} kg/yr</StatusBadge>
             </div>
-            <p style={{ fontSize: '0.8125rem', color: '#64748b', marginBottom: '1rem' }}>
+            <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '0.875rem' }}>
               Sort old assignments, boxes, and plastic bottles to informal scrap recyclers:
             </p>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', fontWeight: 700, color: '#7c3aed', marginBottom: '0.25rem' }}>
-              <span>{kabadiwalaRecyclingKg} kg paper/plastic diverted / mo</span>
-              <span style={{ color: '#64748b', fontWeight: 400 }}>Earn ₹40-60/mo</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', fontWeight: 700, color: '#8b5cf6', marginBottom: '0.35rem' }}>
+              <span className="tabular-nums">{kabadiwalaRecyclingKg} kg paper/plastic diverted / mo</span>
+              <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Earn ₹40–60/mo</span>
             </div>
             <input
               type="range"
@@ -270,81 +265,116 @@ export default function SimulatorPage() {
               max="15"
               value={kabadiwalaRecyclingKg}
               onChange={(e) => setKabadiwalaRecyclingKg(Number(e.target.value))}
-              style={{ width: '100%', accentColor: '#7c3aed' }}
+              style={{ width: '100%', accentColor: '#8b5cf6' }}
             />
           </div>
-
         </div>
 
         {/* =================================================================== */}
         {/* UI SECTION 3: SIMULATED RESULTS & COMPARISON CHART                  */}
         {/* =================================================================== */}
-        <div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+
           {/* PROJECTED REDUCTION SUMMARY CARD */}
-          <div className="card" style={{
-            background: 'linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%)',
-            border: '2px solid #a7f3d0',
-            padding: '2rem',
-            marginBottom: '1.5rem',
-            textAlign: 'center'
-          }}>
-            <span style={{ fontSize: '0.8125rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#166534' }}>
+          <div className="card-featured" style={{ textAlign: 'center', padding: '1.75rem' }}>
+            <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--accent-primary)' }}>
               Projected Annual Reduction
             </span>
-            <div style={{ fontSize: '3rem', fontWeight: 800, color: '#059669', margin: '0.5rem 0' }}>
-              -{totalProjectedSavings.toLocaleString()} <span style={{ fontSize: '1.25rem', fontWeight: 600 }}>kg CO₂e</span>
+            <div className="tabular-nums" style={{ fontSize: '2.75rem', fontWeight: 800, color: 'var(--accent-primary)', margin: '0.375rem 0', lineHeight: 1.1 }}>
+              -{totalProjectedSavings.toLocaleString()} <span style={{ fontSize: '1.15rem', fontWeight: 600 }}>kg CO₂e</span>
             </div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.375rem 0.875rem', backgroundColor: '#ffffff', borderRadius: '9999px', fontSize: '0.875rem', fontWeight: 700, color: '#059669' }}>
-              ✓ {percentageCut}% Total Footprint Reduction
+            <div style={{ marginTop: '0.35rem' }}>
+              <StatusBadge variant="emerald">✓ {percentageCut}% Total Footprint Reduction</StatusBadge>
             </div>
 
             {/* CURRENT BASELINE VS SIMULATED FOOTPRINT TILES */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '1.5rem', textAlign: 'left' }}>
-              <div style={{ backgroundColor: '#ffffff', padding: '1rem', borderRadius: '0.75rem', border: '1px solid #d1fae5' }}>
-                <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Current Baseline</div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>{baseline.total} kg</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem', marginTop: '1.35rem', textAlign: 'left' }}>
+              <div style={{ backgroundColor: 'var(--bg-surface)', padding: '0.875rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Current Baseline</div>
+                <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                  {baseline.total.toLocaleString()} kg
+                </div>
               </div>
-              <div style={{ backgroundColor: '#ffffff', padding: '1rem', borderRadius: '0.75rem', border: '1px solid #d1fae5' }}>
-                <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Simulated Footprint</div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#059669' }}>{simulatedFootprint} kg</div>
+              <div style={{ backgroundColor: 'var(--bg-surface)', padding: '0.875rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Simulated Footprint</div>
+                <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--accent-primary)' }}>
+                  {simulatedFootprint.toLocaleString()} kg
+                </div>
               </div>
             </div>
 
-            {/* TREE EQUIVALENT ABSORPTION CALLOUT */}
-            <div style={{ marginTop: '1.25rem', fontSize: '0.875rem', color: '#166534' }}>
-              🌳 Equivalent to planting <strong>{treesEquiv} mature Peepal/Neem trees</strong>
+            <div style={{ marginTop: '1rem', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              🌳 Equivalent to planting <strong style={{ color: 'var(--text-primary)' }}>{treesEquiv} mature Peepal/Neem trees</strong>
             </div>
           </div>
 
           {/* SVG COMPARISON BAR CHART (RECHARTS) */}
           <div className="card">
-            <h3 style={{ fontSize: '1.1rem', color: '#0f172a', marginBottom: '0.5rem' }}>
+            <h3 style={{ fontSize: '1.05rem', color: 'var(--text-primary)', marginBottom: '0.2rem' }}>
               Baseline vs. Simulated Scenario
             </h3>
-            <p style={{ fontSize: '0.8125rem', color: '#64748b', marginBottom: '1.25rem' }}>
+            <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
               Deterministic breakdown by lifestyle component
             </p>
 
-            <div style={{ height: '260px', width: '100%' }}>
+            <div style={{ height: '280px', width: '100%' }}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={comparisonData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                  <XAxis dataKey="category" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                  <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} />
-                  <Tooltip 
-                    formatter={(val, name) => [`${val} kg CO₂e`, name]}
-                    contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }}
+                <ComposedChart data={comparisonData} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="simScenarioFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={simColor} stopOpacity={isDark ? 0.35 : 0.22} />
+                      <stop offset="95%" stopColor={simColor} stopOpacity={0.03} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke={isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.08)'}
                   />
-                  <Bar dataKey="Current" fill="#94a3b8" radius={[4, 4, 0, 0]} name="Current Baseline" />
-                  <Bar dataKey="Simulated" fill="#059669" radius={[4, 4, 0, 0]} name="Simulated Scenario" />
-                </BarChart>
+                  <XAxis
+                    dataKey="category"
+                    stroke={isDark ? '#CBD5E1' : '#475569'}
+                    tick={{ fill: isDark ? '#CBD5E1' : '#475569', fontSize: 12 }}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <YAxis
+                    stroke={isDark ? '#CBD5E1' : '#475569'}
+                    tick={{ fill: isDark ? '#CBD5E1' : '#475569', fontSize: 12 }}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <Tooltip
+                    formatter={(val, name) => [`${val} kg CO₂e`, name]}
+                    contentStyle={tooltipStyle}
+                  />
+                  <Legend wrapperStyle={{ fontSize: '0.8rem', paddingTop: '0.5rem', color: isDark ? '#E2E8F0' : '#334155' }} />
+                  <Line
+                    type="monotone"
+                    dataKey="Current"
+                    name="Current Baseline"
+                    stroke={baselineColor}
+                    strokeWidth={2.5}
+                    strokeDasharray="5 5"
+                    dot={{ r: 4.5, fill: baselineColor, strokeWidth: 2, stroke: cardSurface }}
+                    activeDot={{ r: 6.5, fill: baselineColor, stroke: cardSurface, strokeWidth: 2 }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="Simulated"
+                    name="Simulated Scenario"
+                    stroke={simColor}
+                    strokeWidth={3}
+                    fill="url(#simScenarioFill)"
+                    dot={{ r: 5, fill: simColor, strokeWidth: 2, stroke: cardSurface }}
+                    activeDot={{ r: 7, fill: simColor, stroke: cardSurface, strokeWidth: 2 }}
+                  />
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
           </div>
         </div>
-
       </div>
-
     </div>
   );
 }

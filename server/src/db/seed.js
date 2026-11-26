@@ -178,6 +178,16 @@ const SEED_EMISSION_FACTORS = [
     region: 'Karnataka / BESCOM'
   },
   {
+    id: 'energy_independent_flat',
+    category: 'energy',
+    subtype: 'independent_flat',
+    factorValue: '0.708000',
+    unit: 'kg CO₂/kWh',
+    label: 'Independent Rented Flat',
+    source: 'CEA Baseline Southern Regional Grid',
+    region: 'Karnataka / BESCOM'
+  },
+  {
     id: 'energy_rooftop_solar',
     category: 'energy',
     subtype: 'rooftop_solar',
@@ -271,6 +281,16 @@ const SEED_EMISSION_FACTORS = [
     source: 'Paper Life-Cycle Assessment',
     region: 'Karnataka'
   },
+  {
+    id: 'shopping_electronics',
+    category: 'shopping',
+    subtype: 'electronics',
+    factorValue: '68.000000',
+    unit: 'kg CO₂e/item',
+    label: 'Mobile Phone / Electronics Accessory (Lifecycle amortized)',
+    source: 'Manufacturer Product Carbon Footprints',
+    region: 'Global/India'
+  },
 
   // 5. Waste & Scrap Recycling
   {
@@ -292,6 +312,16 @@ const SEED_EMISSION_FACTORS = [
     label: 'Given to Local Basavanagudi Gujri Shop (Kabadiwala / Raddi Scrap)',
     source: 'Circular Economy Informal Recycling Study',
     region: 'Bengaluru Urban'
+  },
+  {
+    id: 'waste_hostel_compost',
+    category: 'waste',
+    subtype: 'hostel_compost',
+    factorValue: '0.035000',
+    unit: 'kg CO₂e/kg',
+    label: 'Hostel Mess Wet Waste Composted on Campus',
+    source: 'Organic Composting Guidelines',
+    region: 'Campus / Urban'
   }
 ];
 

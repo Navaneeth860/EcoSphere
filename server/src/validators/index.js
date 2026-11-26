@@ -2,15 +2,15 @@ import { z } from 'zod';
 
 export const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters').max(100),
-  email: z.string().email('Valid college email required').max(255),
+  email: z.string().email('Valid email address required').max(255),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   university: z.string().optional(),
   major: z.string().optional(),
-  role: z.enum(['student', 'admin']).default('student')
+  role: z.enum(['student']).default('student')
 });
 
 export const loginSchema = z.object({
-  email: z.string().email('Valid college email required'),
+  email: z.string().email('Valid email address required'),
   password: z.string().min(1, 'Password is required')
 });
 

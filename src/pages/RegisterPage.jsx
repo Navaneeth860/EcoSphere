@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Globe2, User, Mail, Lock, School, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { BENGALURU_COLLEGES } from '../data/bengaluruColleges';
 
 export default function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [university, setUniversity] = useState('B.M.S. College of Engineering (BMSCE), Bengaluru');
-  const [role, setRole] = useState('student');
+  const [university, setUniversity] = useState(BENGALURU_COLLEGES[0].name);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const { register } = useAuth();
@@ -19,7 +19,7 @@ export default function RegisterPage() {
     setError('');
     setSubmitting(true);
     try {
-      await register(name, email, password, role);
+      await register(name, email, password, university);
       navigate('/onboarding');
     } catch (err) {
       setError(err.message || 'Registration failed. Please check your inputs.');
@@ -29,48 +29,54 @@ export default function RegisterPage() {
   };
 
   return (
-    <div style={{
-      minHeight: 'calc(100vh - 12rem)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '3rem 1.5rem',
-      background: 'radial-gradient(circle at center, #f0fdf4 0%, #f8fafc 100%)'
-    }}>
-      <div className="card" style={{ maxWidth: '460px', width: '100%', padding: '2.5rem' }}>
-        
-        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <div style={{
-            width: '3rem',
-            height: '3rem',
-            borderRadius: '1rem',
-            backgroundColor: '#ecfdf5',
-            color: '#059669',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: '1rem'
-          }}>
+    <div
+      style={{
+        minHeight: 'calc(100vh - 12rem)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '3rem 1.5rem',
+        backgroundColor: 'var(--bg-page)'
+      }}
+    >
+      <div className="card" style={{ maxWidth: '460px', width: '100%', padding: '2.25rem' }}>
+
+        <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
+          <div
+            style={{
+              width: '3rem',
+              height: '3rem',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'var(--accent-soft)',
+              color: 'var(--accent-primary)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: '0.875rem'
+            }}
+          >
             <Globe2 size={24} />
           </div>
-          <h2 style={{ fontSize: '1.75rem', color: '#0f172a', marginBottom: '0.5rem' }}>
+          <h1 style={{ fontSize: '1.65rem', color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
             Join EcoSphere
-          </h2>
-          <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
-            B.M.S. College of Engineering (BMSCE), Basavanagudi
+          </h1>
+          <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+            Made by students, for Bengaluru college campuses
           </p>
         </div>
 
         {error && (
-          <div style={{
-            backgroundColor: '#fee2e2',
-            color: '#b91c1c',
-            padding: '0.75rem',
-            borderRadius: '0.5rem',
-            fontSize: '0.875rem',
-            marginBottom: '1.25rem',
-            border: '1px solid #fecaca'
-          }}>
+          <div
+            style={{
+              backgroundColor: 'rgba(239, 68, 68, 0.12)',
+              color: '#ef4444',
+              border: '1px solid rgba(239, 68, 68, 0.25)',
+              padding: '0.75rem',
+              borderRadius: 'var(--radius-sm)',
+              fontSize: '0.84rem',
+              marginBottom: '1.25rem'
+            }}
+          >
             {error}
           </div>
         )}
@@ -88,38 +94,58 @@ export default function RegisterPage() {
                 className="form-input"
                 style={{ paddingLeft: '2.5rem' }}
               />
-              <User size={16} color="#94a3b8" style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)' }} />
+              <User
+                size={16}
+                color="var(--text-muted)"
+                style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)' }}
+              />
             </div>
           </div>
 
           <div className="form-group">
-            <label className="form-label">College Email ID (.bmsce.ac.in)</label>
+            <label className="form-label">Email Address (Any Personal or College Email)</label>
             <div style={{ position: 'relative' }}>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="chetan.rao.cs23@bmsce.ac.in"
+                placeholder="you@gmail.com or name@college.edu"
                 className="form-input"
                 style={{ paddingLeft: '2.5rem' }}
               />
-              <Mail size={16} color="#94a3b8" style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)' }} />
+              <Mail
+                size={16}
+                color="var(--text-muted)"
+                style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)' }}
+              />
             </div>
           </div>
 
           <div className="form-group">
-            <label className="form-label">College / Institute</label>
+            <label className="form-label">Bengaluru College / Institute</label>
             <div style={{ position: 'relative' }}>
-              <input
-                type="text"
+              <select
                 required
                 value={university}
                 onChange={(e) => setUniversity(e.target.value)}
-                className="form-input"
+                className="form-select"
                 style={{ paddingLeft: '2.5rem' }}
+              >
+                {BENGALURU_COLLEGES.map((college) => (
+                  <option key={college.id} value={college.name}>
+                    {college.name} — {college.area}
+                  </option>
+                ))}
+                <option value="Other Bengaluru Engineering College">
+                  Other Bengaluru College / University
+                </option>
+              </select>
+              <School
+                size={16}
+                color="var(--text-muted)"
+                style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
               />
-              <School size={16} color="#94a3b8" style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)' }} />
             </div>
           </div>
 
@@ -135,22 +161,30 @@ export default function RegisterPage() {
                 className="form-input"
                 style={{ paddingLeft: '2.5rem' }}
               />
-              <Lock size={16} color="#94a3b8" style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)' }} />
+              <Lock
+                size={16}
+                color="var(--text-muted)"
+                style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)' }}
+              />
             </div>
           </div>
 
-          <button type="submit" disabled={submitting} className="btn-primary" style={{ width: '100%', padding: '0.75rem', marginTop: '0.75rem' }}>
-            {submitting ? 'Creating Account in Supabase...' : <>Start BMSCE Baseline Survey <ArrowRight size={16} /></>}
+          <button
+            type="submit"
+            disabled={submitting}
+            className="btn-primary"
+            style={{ width: '100%', padding: '0.75rem', marginTop: '0.75rem' }}
+          >
+            {submitting ? 'Creating Student Account...' : <>Start Student Baseline Survey <ArrowRight size={16} /></>}
           </button>
         </form>
 
-        <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.875rem', color: '#64748b' }}>
+        <div style={{ textAlign: 'center', marginTop: '1.25rem', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
           Already registered?{' '}
-          <Link to="/login" style={{ color: '#059669', fontWeight: 600 }}>
+          <Link to="/login" style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>
             Sign in
           </Link>
         </div>
-
       </div>
     </div>
   );

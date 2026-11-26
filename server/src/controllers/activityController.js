@@ -70,9 +70,12 @@ const DEFAULT_FACTORS = {
     electronics: 68.0
   },
   waste: {
-    segregated_recycling: 0.1,
-    mixed_waste_landfill: 1.8,
-    compost_wet_waste: 0.05
+    municipal_dump: 0.60,
+    kabadiwala_recycled: 0.05,
+    hostel_compost: 0.035,
+    segregated_recycling: 0.05,
+    mixed_waste_landfill: 0.60,
+    compost_wet_waste: 0.035
   }
 };
 
@@ -148,7 +151,12 @@ export async function createActivity(req, res, next) {
     }
 
     if (factorVal === undefined || factorVal === null) {
-      factorVal = req.body.factorValueApplied !== undefined ? parseFloat(req.body.factorValueApplied) : 0.045;
+      const fallbackGroup = DEFAULT_FACTORS[category];
+      if (fallbackGroup && fallbackGroup[subtype] !== undefined) {
+        factorVal = fallbackGroup[subtype];
+      } else {
+        factorVal = req.body.factorValueApplied !== undefined ? parseFloat(req.body.factorValueApplied) : 0.045;
+      }
     }
 
     const qtyNum = parseFloat(quantity);

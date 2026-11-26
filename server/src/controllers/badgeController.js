@@ -37,8 +37,6 @@ export async function evaluateBadgeRulesForUser(userId) {
          COUNT(*) FILTER (WHERE category = 'transport' AND subtype IN ('metro', 'bus_city'))::int AS transit_count,
          COALESCE(SUM(quantity) FILTER (WHERE category = 'transport' AND subtype = 'metro'), 0)::float AS metro_km,
          COUNT(*) FILTER (WHERE category = 'transport' AND subtype IN ('walking', 'bicycle', 'walk_cycle', 'cycling'))::int AS active_travel_count,
-         COALESCE(SUM(quantity) FILTER (WHERE category = 'waste' AND subtype = 'kabadiwala_recycled'), 0)::float AS gujri_kg,
-         COUNT(*) FILTER (WHERE category = 'waste' AND subtype = 'kabadiwala_recycled')::int AS gujri_count,
          COUNT(*) FILTER (WHERE category = 'energy')::int AS energy_count,
          COALESCE(AVG(quantity) FILTER (WHERE category = 'energy'), 999)::float AS avg_energy_kwh,
          COUNT(DISTINCT activity_date)::int AS active_days
@@ -83,12 +81,7 @@ export async function evaluateBadgeRulesForUser(userId) {
     earnedBadgeIds.push('badge_gandhi_bazaar');
   }
 
-  // 3. Namma Gujri Hero: >= 5 kg diverted to Gujri / Kabadiwala recycling OR >= 2 scrap logs
-  if ((stats.gujri_kg || 0) >= 5 || (stats.gujri_count || 0) >= 2) {
-    earnedBadgeIds.push('badge_gujri_hero');
-  }
-
-  // 4. BMSCE Energy Saver: Hostel/PG monthly electricity <= 60 kWh OR low logged energy usage
+  // 3. BMSCE Energy Saver: Home/Hostel monthly electricity <= 60 kWh OR low logged energy usage
   if (
     (electricityKwh !== null && electricityKwh <= 60) ||
     ((stats.energy_count || 0) >= 1 && (stats.avg_energy_kwh || 999) <= 20)
@@ -129,7 +122,9 @@ export async function syncUserBadges(userId) {
     }
   }
 
-  const catalog = allBadges.map((b) => {
+  const catalog = allBadges
+    .filter((b) => b.category !== 'waste' && b.category !== 'shopping' && b.id !== 'badge_gujri_hero')
+    .map((b) => {
     const awarded = existingMap.get(b.id);
     return {
       id: b.id,

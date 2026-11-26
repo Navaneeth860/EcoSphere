@@ -75,32 +75,6 @@ function buildPersonalizedRecommendations(breakdown) {
     });
   }
 
-  candidates.push({
-    recKey: 'rec_waste_01',
-    title: 'Sell VTU Question Banks & Notes to Gandhi Bazaar Gujri',
-    category: 'waste',
-    impactKg: '40.00',
-    costSavings: 'Earn Rs. 150-250 cash per semester',
-    difficulty: 'Easy',
-    summary:
-      'Basavanagudi and Gandhi Bazaar have active local raddi/scrap recyclers (Gujri). Diverting exam notes from BBMP landfills prevents decomposition methane emissions.',
-    sourceRef: 'BBMP Solid Waste Management Circular Guidelines'
-  });
-
-  if (breakdown.shopping > 90) {
-    candidates.push({
-      recKey: 'rec_shop_01',
-      title: 'Swap Fast Fashion for Campus Thrift & Shared Textbooks',
-      category: 'shopping',
-      impactKg: '65.00',
-      costSavings: 'Save Rs. 1,200/semester on apparel & books',
-      difficulty: 'Medium',
-      summary:
-        'Apparel manufacturing carries high embedded water and carbon (~11 kg CO2 per item). Borrowing lab manuals and thrifting cuts Scope 3 student emissions.',
-      sourceRef: 'TERI Sustainable Consumption Guide'
-    });
-  }
-
   return candidates;
 }
 
@@ -272,7 +246,7 @@ export const askClimateCoach = async (req, res, next) => {
 
     const onb = onbRows[0];
     const stats = summaryRes.rows[0] || { total_activities: 0, total_co2: 0 };
-    const baselineKg = onb ? Math.round(parseFloat(onb.baselineTotalKg)) : 1750;
+    const baselineKg = onb ? Math.round(parseFloat(onb.baselineTotalKg)) : 1620;
     const categoryTotals = {};
     for (const row of categoryRes.rows) {
       categoryTotals[row.category] = Number(Number(row.total_co2 || 0).toFixed(2));
@@ -327,15 +301,10 @@ export const askClimateCoach = async (req, res, next) => {
         `South Indian vegetarian canteen meals (Idli, Dosa, Sambar Rice) average ~1.7 kg CO2e/day vs ~4.6 kg/day for frequent non-veg delivery orders. Choosing 4 mess veg days/week saves ~240 kg CO2e/year.`;
       estimatedSavings = '240 kg CO2e/year';
       tags = ['Canteen Diet', 'Low-Carbon Meals'];
-    } else if (q.includes('gujri') || q.includes('notes') || q.includes('waste') || q.includes('paper')) {
-      answer =
-        `Selling 5+ kg of old VTU notes and lab manuals to a Basavanagudi Gujri / Kabadiwala shop (0.05 kg CO2e/kg vs 0.60 kg landfill) avoids methane emissions and automatically unlocks your Namma Gujri Hero badge!`;
-      estimatedSavings = '40 kg CO2e/year';
-      tags = ['BBMP Circular Waste', 'Gujri Hero'];
     } else {
       answer =
-        `Your live Supabase account tracks ${stats.total_activities} logged activities (${stats.total_co2.toFixed(2)} kg CO2e) against an annual baseline of ${baselineKg} kg CO2e. Ask me about Namma Metro commutes, BESCOM hostel power, canteen meals, or Gujri paper recycling for tailored savings!`;
-      tags = ['Supabase Telemetry', 'BMSCE Coach'];
+        `Your live Supabase account tracks ${stats.total_activities} logged activities (${stats.total_co2.toFixed(2)} kg CO2e) against an annual baseline of ${baselineKg} kg CO2e. Ask me about Namma Metro commutes, BESCOM home/hostel power, or canteen & home meals for tailored savings!`;
+      tags = ['Supabase Coach', 'Bengaluru Student'];
     }
 
     res.status(200).json({

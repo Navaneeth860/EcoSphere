@@ -35,8 +35,6 @@ import {
   Train,
   Zap,
   Utensils,
-  ShoppingBag,
-  Trash2,
   ArrowRightLeft,
   Activity,
   Database,
@@ -75,17 +73,13 @@ import ProgressBar from '../components/ui/ProgressBar';
 const CATEGORY_COLORS = {
   transport: '#0284c7', // Blue
   energy: '#f59e0b',    // Amber
-  food: '#10b981',      // Emerald
-  shopping: '#8b5cf6',  // Purple
-  waste: '#ef4444'      // Rose/Red
+  food: '#10b981'       // Emerald
 };
 
 const CATEGORY_META = {
   transport: { bg: 'rgba(2, 132, 199, 0.12)', color: '#0284c7', icon: Train },
   food: { bg: 'rgba(16, 185, 129, 0.12)', color: '#10b981', icon: Utensils },
-  energy: { bg: 'rgba(245, 158, 11, 0.12)', color: '#d97706', icon: Zap },
-  shopping: { bg: 'rgba(139, 92, 246, 0.12)', color: '#8b5cf6', icon: ShoppingBag },
-  waste: { bg: 'rgba(239, 68, 68, 0.12)', color: '#ef4444', icon: Trash2 }
+  energy: { bg: 'rgba(245, 158, 11, 0.12)', color: '#d97706', icon: Zap }
 };
 
 export default function DashboardPage() {
@@ -119,20 +113,18 @@ export default function DashboardPage() {
   // ============================================================================
   // DATA PREPARATION: SAFE TOTALS, BENCHMARK & CATEGORY BREAKDOWN
   // ============================================================================
-  const safeTotal = Number(baseline?.total ?? 1750);
+  const safeTotal = Number(baseline?.total ?? 1620);
   const safeBreakdown = baseline?.breakdown || {
     transport: 420,
     energy: 460,
-    food: 620,
-    shopping: 140,
-    waste: 80
+    food: 620
   };
 
   const benchmarkVal = Number(
     benchmark?.bengaluruStudentAvg ||
     benchmark?.cityAvg ||
     benchmark?.average ||
-    1750
+    1620
   );
   const diffPct = benchmarkVal > 0
     ? Math.round(((benchmarkVal - safeTotal) / benchmarkVal) * 100)
@@ -160,10 +152,8 @@ export default function DashboardPage() {
   const pieData = useMemo(() => {
     const items = [
       { name: 'Transport', fullName: 'Commute (Metro / BMTC / 2W)', value: Number(safeBreakdown.transport || 0), color: CATEGORY_COLORS.transport, key: 'transport' },
-      { name: 'Hostel', fullName: 'Hostel Power (BESCOM Grid)', value: Number(safeBreakdown.energy || 0), color: CATEGORY_COLORS.energy, key: 'energy' },
-      { name: 'Mess', fullName: 'Mess Diet (Veg / Non-Veg)', value: Number(safeBreakdown.food || 0), color: CATEGORY_COLORS.food, key: 'food' },
-      { name: 'VTU', fullName: 'VTU Notes & Clothes', value: Number(safeBreakdown.shopping || 0), color: CATEGORY_COLORS.shopping, key: 'shopping' },
-      { name: 'Waste', fullName: 'Gujri Shop & BBMP Waste', value: Number(safeBreakdown.waste || 0), color: CATEGORY_COLORS.waste, key: 'waste' }
+      { name: 'Power', fullName: 'Electricity (Home / Hostel)', value: Number(safeBreakdown.energy || 0), color: CATEGORY_COLORS.energy, key: 'energy' },
+      { name: 'Meals', fullName: 'Diet (Home / Canteen)', value: Number(safeBreakdown.food || 0), color: CATEGORY_COLORS.food, key: 'food' }
     ];
     const sum = items.reduce((acc, item) => acc + item.value, 0) || 1;
     return items.map((item) => ({
@@ -202,7 +192,7 @@ export default function DashboardPage() {
         month: m.monthLabel || m.month,
         fullMonth: m.monthLabel || m.month,
         total: Number(m.total || 0),
-        avg: Number(m.avg || 145)
+        avg: Number(m.avg || 135)
       }));
     }
 
@@ -219,7 +209,7 @@ export default function DashboardPage() {
         month: m.month,
         fullMonth: m.fullMonth,
         total: value,
-        avg: 145
+        avg: 135
       };
     });
   }, [isLiveMonthlyChart, analyticsSummary, safeTotal]);
@@ -422,7 +412,7 @@ export default function DashboardPage() {
           label="Monthly Average"
           value={monthlyAverage.toLocaleString()}
           unit="kg / month"
-          supporting="Benchmark target: < 145 kg/month"
+          supporting="Benchmark target: < 135 kg/month"
           icon={Calendar}
         />
         <KpiCard
@@ -580,7 +570,7 @@ export default function DashboardPage() {
                 <Line
                   type="monotone"
                   dataKey="avg"
-                  name="Bengaluru Benchmark (145 kg)"
+                  name="Bengaluru Benchmark (135 kg)"
                   stroke={isDark ? '#60A5FA' : '#2563EB'}
                   strokeWidth={2.25}
                   strokeDasharray="6 4"
@@ -705,7 +695,7 @@ export default function DashboardPage() {
               </div>
             ) : (
               activities.slice(0, 5).map((act) => {
-                const meta = CATEGORY_META[act.category] || CATEGORY_META.waste;
+                const meta = CATEGORY_META[act.category] || CATEGORY_META.transport;
                 const IconComp = meta.icon;
                 const isZero = Number(act.co2Kg || 0) === 0;
                 return (
@@ -875,17 +865,13 @@ export default function DashboardPage() {
                     setQuickCategory(cat);
                     if (cat === 'transport') { setQuickSubtype('metro'); setQuickUnit('km'); }
                     if (cat === 'food') { setQuickSubtype('pure_veg'); setQuickUnit('day'); setQuickQuantity(1); }
-                    if (cat === 'energy') { setQuickSubtype('hostel_room'); setQuickUnit('kWh'); setQuickQuantity(15); }
-                    if (cat === 'shopping') { setQuickSubtype('books_photocopy'); setQuickUnit('bundle'); setQuickQuantity(1); }
-                    if (cat === 'waste') { setQuickSubtype('kabadiwala_recycled'); setQuickUnit('kg'); setQuickQuantity(2); }
+                    if (cat === 'energy') { setQuickSubtype('family_home'); setQuickUnit('kWh'); setQuickQuantity(15); }
                   }}
                   className="form-select"
                 >
                   <option value="transport">Transportation / Commute</option>
-                  <option value="food">Canteen / Hostel Mess</option>
-                  <option value="energy">Hostel / PG Electricity</option>
-                  <option value="shopping">VTU Notes & Clothes</option>
-                  <option value="waste">Gujri / Scrap Recycling</option>
+                  <option value="food">Meals (Home / Canteen)</option>
+                  <option value="energy">Electricity (Home / Hostel)</option>
                 </select>
               </div>
 

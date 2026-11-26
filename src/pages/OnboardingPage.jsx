@@ -2,10 +2,13 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Train,
+  Bus,
+  Bike,
+  Car,
+  Zap,
+  Navigation,
   Home,
   Utensils,
-  ShoppingBag,
-  Trash2,
   ArrowRight,
   ArrowLeft,
   Check,
@@ -16,7 +19,6 @@ import {
 import { useCarbon } from '../context/CarbonContext';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
-import confetti from 'canvas-confetti';
 import ProgressBar from '../components/ui/ProgressBar';
 
 export default function OnboardingPage() {
@@ -25,23 +27,45 @@ export default function OnboardingPage() {
   const navigate = useNavigate();
 
   const [step, setStep] = useState(1);
+  const [homeTotalKwh, setHomeTotalKwh] = useState(220);
 
   const [formData, setFormData] = useState({
+    studentType: 'day_scholar',
+    householdSize: 4,
     commuteMode: 'metro',
-    goingDistanceKm: 8,
-    comingDistanceKm: 8,
+    goingDistanceKm: 12,
+    comingDistanceKm: 12,
     commuteDaysPerWeek: 5,
-    housingType: 'hostel_room',
-    electricityKwh: 65,
-    dietType: 'pure_veg',
-    clothingItemsPerMonth: 1,
-    thriftingPref: 'occasional',
-    wasteBagsPerWeek: 1.5,
-    recyclesRegularly: true
+    housingType: 'family_home',
+    electricityKwh: 55,
+    dietType: 'pure_veg'
   });
 
   const update = (key, value) => {
     setFormData((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleStudentTypeChange = (type) => {
+    if (type === 'day_scholar') {
+      const share = Math.max(15, Math.round(homeTotalKwh / (formData.householdSize || 4)));
+      setFormData((prev) => ({
+        ...prev,
+        studentType: 'day_scholar',
+        housingType: 'family_home',
+        electricityKwh: share,
+        goingDistanceKm: prev.goingDistanceKm < 3 ? 12 : prev.goingDistanceKm,
+        comingDistanceKm: prev.comingDistanceKm < 3 ? 12 : prev.comingDistanceKm
+      }));
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        studentType: 'hostel_pg',
+        housingType: 'hostel_room',
+        electricityKwh: 65,
+        goingDistanceKm: prev.goingDistanceKm > 8 ? 1.5 : prev.goingDistanceKm,
+        comingDistanceKm: prev.comingDistanceKm > 8 ? 1.5 : prev.comingDistanceKm
+      }));
+    }
   };
 
   const handleFinish = async (e) => {
@@ -56,14 +80,6 @@ export default function OnboardingPage() {
         console.warn('Could not sync onboarding to cloud:', err.message);
       }
     }
-
-    try {
-      confetti({
-        particleCount: 90,
-        spread: 65,
-        origin: { y: 0.6 }
-      });
-    } catch (err) {}
 
     navigate('/dashboard');
   };
@@ -87,19 +103,54 @@ export default function OnboardingPage() {
         <div style={{ marginBottom: '1.75rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.625rem' }}>
             <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Step {step} of 5
+              Step {step} of 3
             </span>
             <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-              🇮🇳 Indian Student Lifestyle Audit
+              Bengaluru Student Lifestyle Audit
             </span>
           </div>
 
-          <ProgressBar value={(step / 5) * 100} max={100} />
+          <ProgressBar value={(step / 3) * 100} max={100} />
         </div>
 
         {/* STEP 1: COMMUTE */}
         {step === 1 && (
           <div className="animate-fade-in">
+            {/* Living Mode Selector: Day Scholar vs Hostelite / PG */}
+            <div style={{ marginBottom: '1.25rem' }}>
+              <label className="form-label" style={{ marginBottom: '0.5rem' }}>How do you attend college?</label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.625rem' }}>
+                {[
+                  { id: 'day_scholar', title: 'Day Scholar', desc: 'Commute daily from family home' },
+                  { id: 'hostel_pg', title: 'Hostelite / PG', desc: 'Stay in campus hostel or nearby PG' }
+                ].map((opt) => {
+                  const active = formData.studentType === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleStudentTypeChange(opt.id)}
+                      style={{
+                        padding: '0.75rem 0.9rem',
+                        borderRadius: 'var(--radius-md)',
+                        border: `2px solid ${active ? 'var(--primary)' : 'var(--border-color)'}`,
+                        backgroundColor: active ? 'var(--primary-light)' : 'var(--bg-surface)',
+                        textAlign: 'left',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, fontSize: '0.9rem', color: active ? 'var(--primary)' : 'var(--text-primary)' }}>
+                        {opt.title}
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                        {opt.desc}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
               <div style={{ padding: '0.625rem', backgroundColor: 'rgba(2, 132, 199, 0.12)', color: '#0284c7', borderRadius: 'var(--radius-sm)' }}>
                 <Train size={22} />
@@ -113,31 +164,49 @@ export default function OnboardingPage() {
             <label className="form-label" style={{ marginBottom: '0.5rem' }}>Select Main Travel Mode:</label>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.625rem', marginBottom: '1.25rem' }}>
               {[
-                { id: 'metro', label: 'Metro Rail (DMRC/Namma)', desc: '0.0125 kg CO₂/pax-km', icon: '🚇' },
-                { id: 'bus_city', label: 'City Bus (DTC/BEST/BMTC)', desc: '0.0152 kg CO₂/pax-km (Govt Factor)', icon: '🚌' },
-                { id: 'scooter_petrol', label: 'Petrol Scooter (Activa/Jupiter)', desc: '0.0368 kg CO₂/km (India GHG)', icon: '🛵' },
-                { id: 'bike_100cc', label: 'Motorcycle (Splendor/Platina)', desc: '0.0358 kg CO₂/km (India GHG)', icon: '🏍️' },
-                { id: 'auto_cng', label: 'Auto Rickshaw (CNG)', desc: '0.1077 kg CO₂/km (India GHG)', icon: '🛺' },
-                { id: 'ev_scooter', label: 'Electric Scooter (Ather 450X / Ola S1)', desc: '0.012 kg CO₂/km (Low Carbon)', icon: '⚡' },
-                { id: 'bicycle', label: 'Cycle / Walking', desc: '0.00 kg CO₂ (Cleanest)', icon: '🚲' },
-                { id: 'car_hatchback_petrol', label: 'Car (Swift/i10/Santro)', desc: '0.127 kg CO₂/km (India GHG)', icon: '🚗' }
+                { id: 'metro', label: 'Namma Metro', desc: '0.0125 kg CO₂/pax-km', Icon: Train, color: '#10B981', softBg: 'rgba(16, 185, 129, 0.16)', borderTint: 'rgba(16, 185, 129, 0.38)' },
+                { id: 'bus_city', label: 'BMTC City Bus', desc: '0.0152 kg CO₂/pax-km (Govt Factor)', Icon: Bus, color: '#0EA5E9', softBg: 'rgba(14, 165, 233, 0.16)', borderTint: 'rgba(14, 165, 233, 0.38)' },
+                { id: 'scooter_petrol', label: 'Petrol Scooter (Activa/Jupiter)', desc: '0.0368 kg CO₂/km (India GHG)', Icon: Bike, color: '#F59E0B', softBg: 'rgba(245, 158, 11, 0.16)', borderTint: 'rgba(245, 158, 11, 0.38)' },
+                { id: 'bike_100cc', label: 'Motorcycle (Splendor/Platina)', desc: '0.0358 kg CO₂/km (India GHG)', Icon: Bike, color: '#F59E0B', softBg: 'rgba(245, 158, 11, 0.16)', borderTint: 'rgba(245, 158, 11, 0.38)' },
+                { id: 'bike_bullet', label: 'Royal Enfield / Bullet 350cc', desc: '0.0597 kg CO₂/km (India GHG)', Icon: Bike, color: '#F97316', softBg: 'rgba(249, 115, 22, 0.16)', borderTint: 'rgba(249, 115, 22, 0.38)' },
+                { id: 'auto_cng', label: 'Auto Rickshaw (CNG)', desc: '0.1077 kg CO₂/km (India GHG)', Icon: Navigation, color: '#8B5CF6', softBg: 'rgba(139, 92, 246, 0.16)', borderTint: 'rgba(139, 92, 246, 0.38)' },
+                { id: 'ev_scooter', label: 'Electric Scooter (Ather 450X / Ola S1)', desc: '0.012 kg CO₂/km (Low Carbon)', Icon: Zap, color: '#10B981', softBg: 'rgba(16, 185, 129, 0.16)', borderTint: 'rgba(16, 185, 129, 0.38)' },
+                { id: 'bicycle', label: 'Cycle / Walking', desc: '0.00 kg CO₂ (Cleanest)', Icon: Bike, color: '#22C55E', softBg: 'rgba(34, 197, 94, 0.16)', borderTint: 'rgba(34, 197, 94, 0.38)' },
+                { id: 'car_hatchback_petrol', label: 'Car (Swift/i10/Santro)', desc: '0.127 kg CO₂/km (India GHG)', Icon: Car, color: '#EF4444', softBg: 'rgba(239, 68, 68, 0.16)', borderTint: 'rgba(239, 68, 68, 0.38)' }
               ].map((item) => {
                 const active = formData.commuteMode === item.id;
+                const ModeIcon = item.Icon;
                 return (
                   <button
                     type="button"
                     key={item.id}
                     onClick={() => update('commuteMode', item.id)}
                     style={{
-                      padding: '0.75rem',
+                      padding: '0.8rem',
                       borderRadius: 'var(--radius-md)',
-                      border: `2px solid ${active ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                      backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                      border: `2px solid ${active ? item.color : 'var(--border-color)'}`,
+                      backgroundColor: active ? item.softBg : 'var(--bg-surface)',
                       textAlign: 'left',
-                      cursor: 'pointer'
+                      cursor: 'pointer',
+                      transition: 'border-color 150ms ease, background-color 150ms ease'
                     }}
                   >
-                    <div style={{ fontSize: '1.15rem', marginBottom: '0.2rem' }}>{item.icon}</div>
+                    <div
+                      style={{
+                        width: '2.25rem',
+                        height: '2.25rem',
+                        borderRadius: 'var(--radius-sm)',
+                        backgroundColor: active ? item.color : item.softBg,
+                        color: active ? '#ffffff' : item.color,
+                        border: `1px solid ${active ? item.color : item.borderTint}`,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        marginBottom: '0.5rem'
+                      }}
+                    >
+                      <ModeIcon size={18} strokeWidth={2.2} />
+                    </div>
                     <div style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--text-primary)' }}>{item.label}</div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{item.desc}</div>
                   </button>
@@ -192,9 +261,29 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
-              <div className="tabular-nums" style={{ marginTop: '0.75rem', fontSize: '0.8125rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-color)', paddingTop: '0.5rem' }}>
+              <div className="tabular-nums" style={{ marginTop: '0.75rem', fontSize: '0.8125rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border-color)', paddingTop: '0.65rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <span>Total Round-Trip: <strong style={{ color: 'var(--text-primary)' }}>{roundTripDistance} km / day</strong></span>
-                <span style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>5 Days / Week</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <span>College days/week:</span>
+                  {[5, 6].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => update('commuteDaysPerWeek', d)}
+                      style={{
+                        padding: '0.2rem 0.55rem',
+                        borderRadius: 'var(--radius-sm)',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        border: `1px solid ${formData.commuteDaysPerWeek === d ? 'var(--primary)' : 'var(--border-color)'}`,
+                        backgroundColor: formData.commuteDaysPerWeek === d ? 'var(--primary-light)' : 'var(--bg-card)',
+                        color: formData.commuteDaysPerWeek === d ? 'var(--primary)' : 'var(--text-secondary)'
+                      }}
+                    >
+                      {d} days
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -204,7 +293,7 @@ export default function OnboardingPage() {
           </div>
         )}
 
-        {/* STEP 2: HOSTEL / PG / APARTMENT ELECTRICITY */}
+        {/* STEP 2: HOME / HOSTEL / PG ELECTRICITY */}
         {step === 2 && (
           <div className="animate-fade-in">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
@@ -212,18 +301,30 @@ export default function OnboardingPage() {
                 <Home size={22} />
               </div>
               <div>
-                <h2 style={{ fontSize: '1.3rem', color: 'var(--text-primary)' }}>Hostel / PG & Electricity</h2>
-                <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Where do you stay during college semesters?</p>
+                <h2 style={{ fontSize: '1.3rem', color: 'var(--text-primary)' }}>
+                  {formData.studentType === 'day_scholar' ? 'Home & BESCOM Electricity' : 'Hostel / PG & Electricity'}
+                </h2>
+                <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+                  {formData.studentType === 'day_scholar'
+                    ? 'Your personal share of your family home BESCOM bill.'
+                    : 'Where do you stay during college semesters?'}
+                </p>
               </div>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.25rem' }}>
-              {[
-                { id: 'hostel_room', title: 'College Hostel Room (Non-AC)', desc: 'Ceiling fan, LED tubelight, laptop charging (~65 kWh/mo)', kwh: 65 },
-                { id: 'hostel_ac_room', title: 'Hostel Room with Air Conditioner', desc: 'Summer cooler / AC in peak months (~140 kWh/mo)', kwh: 140 },
-                { id: 'pg_sharing', title: 'Shared PG (Paying Guest Flat)', desc: 'Fridge share, geyser, study room (~90 kWh/mo personal share)', kwh: 90 },
-                { id: 'independent_flat', title: 'Rented 1BHK / 2BHK Apartment', desc: 'Kitchen appliances, induction, shared utilities (~180 kWh/mo)', kwh: 180 }
-              ].map((h) => {
+              {(formData.studentType === 'day_scholar'
+                ? [
+                    { id: 'family_home', title: 'Family Home (BESCOM Grid)', desc: 'Standard Bengaluru home power split across family members', kwh: Math.max(15, Math.round(homeTotalKwh / (formData.householdSize || 4))) },
+                    { id: 'family_home_solar', title: 'Family Home with Rooftop Solar', desc: 'Home powered partly/fully by rooftop solar or solar geyser (0.045 kg/kWh)', kwh: Math.max(15, Math.round(homeTotalKwh / (formData.householdSize || 4))) }
+                  ]
+                : [
+                    { id: 'hostel_room', title: 'College Hostel Room (Non-AC)', desc: 'Ceiling fan, LED tubelight, laptop charging (~65 kWh/mo)', kwh: 65 },
+                    { id: 'hostel_ac_room', title: 'Hostel Room with Air Conditioner', desc: 'Summer cooler / AC in peak months (~140 kWh/mo)', kwh: 140 },
+                    { id: 'pg_sharing', title: 'Shared PG (Paying Guest Flat)', desc: 'Fridge share, geyser, study room (~90 kWh/mo personal share)', kwh: 90 },
+                    { id: 'independent_flat', title: 'Rented 1BHK / 2BHK Apartment', desc: 'Kitchen appliances, induction, shared utilities (~180 kWh/mo)', kwh: 180 }
+                  ]
+              ).map((h) => {
                 const active = formData.housingType === h.id;
                 return (
                   <div
@@ -250,18 +351,70 @@ export default function OnboardingPage() {
               })}
             </div>
 
+            {formData.studentType === 'day_scholar' && (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '0.75rem',
+                  padding: '0.9rem',
+                  borderRadius: 'var(--radius-md)',
+                  backgroundColor: 'var(--bg-surface)',
+                  border: '1px solid var(--border-color)',
+                  marginBottom: '1rem'
+                }}
+              >
+                <div>
+                  <label className="form-label" style={{ fontSize: '0.78rem' }}>Total Home Bill (kWh/mo)</label>
+                  <input
+                    type="number"
+                    min="40"
+                    max="1500"
+                    value={homeTotalKwh}
+                    onChange={(e) => {
+                      const total = Math.max(40, Number(e.target.value) || 40);
+                      setHomeTotalKwh(total);
+                      update('electricityKwh', Math.max(15, Math.round(total / (formData.householdSize || 4))));
+                    }}
+                    className="form-input"
+                  />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '0.78rem' }}>People at Home</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="15"
+                    value={formData.householdSize}
+                    onChange={(e) => {
+                      const members = Math.max(1, Math.min(15, Number(e.target.value) || 1));
+                      update('householdSize', members);
+                      update('electricityKwh', Math.max(15, Math.round(homeTotalKwh / members)));
+                    }}
+                    className="form-input"
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="form-group">
-              <label className="form-label tabular-nums">Estimated Monthly Units (kWh): {formData.electricityKwh} units</label>
+              <label className="form-label tabular-nums">
+                {formData.studentType === 'day_scholar'
+                  ? `Your Personal Share (kWh/mo): ${formData.electricityKwh} units`
+                  : `Estimated Monthly Units (kWh): ${formData.electricityKwh} units`}
+              </label>
               <input
                 type="range"
-                min="30"
+                min="15"
                 max="250"
                 value={formData.electricityKwh}
                 onChange={(e) => update('electricityKwh', Number(e.target.value))}
                 style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
               />
               <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                Computed using Central Electricity Authority (CEA) BESCOM grid factor (0.708 kg CO₂/kWh).
+                {formData.housingType === 'family_home_solar'
+                  ? 'Computed using Karnataka Rooftop Solar lifecycle factor (0.045 kg CO₂/kWh).'
+                  : 'Computed using Central Electricity Authority (CEA) BESCOM grid factor (0.708 kg CO₂/kWh).'}
               </span>
             </div>
           </div>
@@ -275,8 +428,14 @@ export default function OnboardingPage() {
                 <Utensils size={22} />
               </div>
               <div>
-                <h2 style={{ fontSize: '1.3rem', color: 'var(--text-primary)' }}>Mess & Food Habits</h2>
-                <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>What is your typical diet pattern at the hostel/canteen?</p>
+                <h2 style={{ fontSize: '1.3rem', color: 'var(--text-primary)' }}>
+                  {formData.studentType === 'day_scholar' ? 'Home & Canteen Meals' : 'Mess & Food Habits'}
+                </h2>
+                <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+                  {formData.studentType === 'day_scholar'
+                    ? 'What is your typical diet pattern across home tiffin and college canteen?'
+                    : 'What is your typical diet pattern at the hostel/canteen?'}
+                </p>
               </div>
             </div>
 
@@ -313,133 +472,6 @@ export default function OnboardingPage() {
           </div>
         )}
 
-        {/* STEP 4: SHOPPING & TEXTILES */}
-        {step === 4 && (
-          <div className="animate-fade-in">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
-              <div style={{ padding: '0.625rem', backgroundColor: 'rgba(139, 92, 246, 0.12)', color: '#8b5cf6', borderRadius: 'var(--radius-sm)' }}>
-                <ShoppingBag size={22} />
-              </div>
-              <div>
-                <h2 style={{ fontSize: '1.3rem', color: 'var(--text-primary)' }}>Clothing & Shopping</h2>
-                <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Wardrobe purchasing and thrift market habits</p>
-              </div>
-            </div>
-
-            <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-              <label className="form-label">Average new garments purchased per month:</label>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                {[0, 1, 2, 4].map((num) => {
-                  const active = formData.clothingItemsPerMonth === num;
-                  return (
-                    <button
-                      key={num}
-                      type="button"
-                      onClick={() => update('clothingItemsPerMonth', num)}
-                      style={{
-                        flex: 1,
-                        padding: '0.625rem',
-                        borderRadius: 'var(--radius-sm)',
-                        border: `1px solid ${active ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                        backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                        color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                        fontWeight: 700,
-                        cursor: 'pointer'
-                      }}
-                    >
-                      {num === 0 ? '0 (Flea/Thrift)' : `${num}`}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Thrifting & Local Flea Market Habits</label>
-              <select
-                value={formData.thriftingPref}
-                onChange={(e) => update('thriftingPref', e.target.value)}
-                className="form-select"
-              >
-                <option value="mostly_thrift">Frequently thrift / borrow / swap (Low Carbon)</option>
-                <option value="occasional">Mix of local street shops and retail malls</option>
-                <option value="mostly_new">Fast fashion brands (Zara, H&M, Myntra)</option>
-              </select>
-            </div>
-          </div>
-        )}
-
-        {/* STEP 5: WASTE & KABADIWALA DIVERSION */}
-        {step === 5 && (
-          <div className="animate-fade-in">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
-              <div style={{ padding: '0.625rem', backgroundColor: 'rgba(239, 68, 68, 0.12)', color: '#ef4444', borderRadius: 'var(--radius-sm)' }}>
-                <Trash2 size={22} />
-              </div>
-              <div>
-                <h2 style={{ fontSize: '1.3rem', color: 'var(--text-primary)' }}>Waste & Raddi / Kabadiwala</h2>
-                <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Hostel waste disposal and scrap recycling</p>
-              </div>
-            </div>
-
-            <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-              <label className="form-label">Weekly dustbin bag count produced:</label>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                {[1, 2, 3].map((bags) => {
-                  const active = formData.wasteBagsPerWeek === bags;
-                  return (
-                    <button
-                      key={bags}
-                      type="button"
-                      onClick={() => update('wasteBagsPerWeek', bags)}
-                      style={{
-                        flex: 1,
-                        padding: '0.625rem',
-                        borderRadius: 'var(--radius-sm)',
-                        border: `1px solid ${active ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                        backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                        color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                        fontWeight: 700,
-                        cursor: 'pointer'
-                      }}
-                    >
-                      {bags} {bags === 1 ? 'bag' : 'bags'}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div
-              style={{
-                padding: '1.15rem',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-color)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '1rem',
-                backgroundColor: 'var(--bg-surface)'
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.9rem' }}>
-                  Do you give paper, exam notes & plastic to the Kabadiwala / Raddi?
-                </div>
-                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
-                  Recycles virgin material and keeps landfill emissions down by 60%
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={formData.recyclesRegularly}
-                onChange={(e) => update('recyclesRegularly', e.target.checked)}
-                style={{ width: '1.25rem', height: '1.25rem', accentColor: 'var(--accent-primary)', flexShrink: 0 }}
-              />
-            </div>
-          </div>
-        )}
-
         {/* Footer Navigation Buttons */}
         <div
           style={{
@@ -457,13 +489,13 @@ export default function OnboardingPage() {
             </button>
           ) : <div />}
 
-          {step < 5 ? (
+          {step < 3 ? (
             <button type="button" onClick={() => setStep(step + 1)} className="btn-primary">
               Next Step <ArrowRight size={16} />
             </button>
           ) : (
             <button type="button" onClick={handleFinish} className="btn-primary">
-              <Sparkles size={16} /> Compute My Indian Student Footprint
+              <Sparkles size={16} /> Compute My Student Footprint
             </button>
           )}
         </div>

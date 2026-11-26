@@ -15,17 +15,15 @@ export const INITIAL_USER = {
 };
 
 export const INITIAL_ONBOARDING_DATA = {
+  studentType: 'hostel_pg',
+  householdSize: 1,
   commuteMode: 'metro',
   goingDistanceKm: 7.5, // e.g. Jayanagar / Banashankari to National College / BMSCE
   comingDistanceKm: 7.5,
   commuteDaysPerWeek: 5,
   housingType: 'hostel_room', // BMSCE Campus Hostel, Bull Temple Road
   electricityKwh: 55,
-  dietType: 'pure_veg', // South Indian breakfast & mess lunch
-  clothingItemsPerMonth: 1,
-  thriftingPref: 'occasional',
-  wasteBagsPerWeek: 1.5,
-  recyclesRegularly: true // Local Gujri shop / BBMP dry waste sorting
+  dietType: 'pure_veg' // South Indian breakfast & mess lunch
 };
 
 export const INITIAL_ACTIVITIES = [
@@ -83,28 +81,6 @@ export const INITIAL_ACTIVITIES = [
     co2Kg: 38.94,
     date: '2026-10-01',
     note: 'Study table LED, ceiling fan, and laptop charging (BESCOM grid)'
-  },
-  {
-    id: 'act_106',
-    category: 'shopping',
-    subtype: 'books_photocopy',
-    label: 'VTU Exam Question Banks & Xerox Notes from Gandhi Bazaar Xerox Shop',
-    quantity: 2,
-    unit: 'bundle',
-    co2Kg: 2.0,
-    date: '2026-10-11',
-    note: 'Semester exam prep notes'
-  },
-  {
-    id: 'act_107',
-    category: 'waste',
-    subtype: 'kabadiwala_recycled',
-    label: 'Given Old Assignments & Newspapers to Local Basavanagudi Gujri Shop',
-    quantity: 7,
-    unit: 'kg',
-    co2Kg: 0.35,
-    date: '2026-10-10',
-    note: 'Paper recycling scrap diversion'
   }
 ];
 
@@ -133,11 +109,11 @@ export const INITIAL_GOALS = [
   },
   {
     id: 'goal_03',
-    title: 'Sort all BMSCE exam paper scrap to Gujri shop / BBMP Dry Waste Centre',
-    category: 'waste',
-    targetValue: 10,
-    currentValue: 10,
-    unit: 'kg',
+    title: 'Keep monthly BESCOM electricity under 50 units',
+    category: 'energy',
+    targetValue: 50,
+    currentValue: 50,
+    unit: 'kWh',
     deadline: '2026-10-31',
     status: 'achieved',
     co2SavingsKg: 16.0
@@ -147,8 +123,8 @@ export const INITIAL_GOALS = [
 export const INITIAL_BADGES = [
   { id: 'b1', name: 'Namma Metro Rider', desc: 'Logged 10 trips on Green/Purple Line', icon: 'Train', unlocked: true, date: '2026-10-10' },
   { id: 'b2', name: 'Gandhi Bazaar Pedestrian', desc: 'Walked or cycled across Basavanagudi', icon: 'Bike', unlocked: true, date: '2026-10-12' },
-  { id: 'b3', name: 'Namma Gujri Hero', desc: 'Diverted campus raddi scrap to recycling', icon: 'Recycle', unlocked: true, date: '2026-10-12' },
-  { id: 'b4', name: 'BMSCE Energy Saver', desc: 'Maintained low electricity usage in hostel', icon: 'Zap', unlocked: true },
+  { id: 'b3', name: 'Plant-Forward Eater', desc: 'Logged 5 vegetarian/vegan meal days', icon: 'Salad', unlocked: true, date: '2026-10-12' },
+  { id: 'b4', name: 'Energy Saver', desc: 'Maintained low electricity usage at home or hostel', icon: 'Zap', unlocked: true },
   { id: 'b5', name: 'Hasiru Bengaluru Champion', desc: 'Maintained 30 days of active climate auditing', icon: 'Award', unlocked: false }
 ];
 

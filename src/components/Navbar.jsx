@@ -177,31 +177,16 @@ export default function Navbar() {
           >
             <Globe2 size={20} strokeWidth={2.2} />
           </div>
-          <div>
-            <span
-              style={{
-                fontSize: "1.15rem",
-                fontWeight: 800,
-                color: "var(--text-primary)",
-                letterSpacing: "-0.02em",
-              }}
-            >
-              Eco<span style={{ color: "var(--primary)" }}>Sphere</span>
-            </span>
-            <span
-              style={{
-                display: "block",
-                fontSize: "0.6rem",
-                fontWeight: 700,
-                color: "var(--primary)",
-                letterSpacing: "0.05em",
-                textTransform: "uppercase",
-                marginTop: "-2px",
-              }}
-            >
-              India Student Climate Hub
-            </span>
-          </div>
+          <span
+            style={{
+              fontSize: "1.15rem",
+              fontWeight: 800,
+              color: "var(--text-primary)",
+              letterSpacing: "-0.02em",
+            }}
+          >
+            Eco<span style={{ color: "var(--primary)" }}>Sphere</span>
+          </span>
         </Link>
 
         {/* Desktop Links */}

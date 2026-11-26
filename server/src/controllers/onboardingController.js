@@ -27,6 +27,8 @@ const HOUSING_FACTORS = {
   hostel_ac_room: 0.708,
   pg_sharing: 0.708,
   independent_flat: 0.708,
+  family_home: 0.708,
+  family_home_solar: 0.045,
   rooftop_solar: 0.045
 };
 
@@ -74,22 +76,13 @@ export async function saveOnboarding(req, res, next) {
 
     const baselineFoodKg = parseFloat((DIET_FACTORS[dietType] ?? (1.7 * 365)).toFixed(2));
 
-    const itemsPerMonth = parseFloat(clothingItemsPerMonth);
-    const isThrift = thriftingPref === 'mostly_thrift' || thriftingPref === 'always';
-    const clothFactor = isThrift ? 0.8 : 7.5;
-    const baselineShoppingKg = parseFloat((itemsPerMonth * 12 * clothFactor + 20).toFixed(2));
-
-    const bagsPerWeek = parseFloat(wasteBagsPerWeek);
-    const wasteKgWeek = bagsPerWeek * 2;
-    const recycleDiscount = recyclesRegularly ? 0.35 : 1.0;
-    const baselineWasteKg = parseFloat((wasteKgWeek * 52 * 0.60 * recycleDiscount).toFixed(2));
+    const baselineShoppingKg = 0;
+    const baselineWasteKg = 0;
 
     const baselineTotalKg = parseFloat((
       baselineTransportKg +
       baselineEnergyKg +
-      baselineFoodKg +
-      baselineShoppingKg +
-      baselineWasteKg
+      baselineFoodKg
     ).toFixed(2));
 
     const valuesToSave = {
@@ -101,10 +94,10 @@ export async function saveOnboarding(req, res, next) {
       housingType,
       electricityKwh: kwhMonthly.toFixed(2),
       dietType,
-      clothingItemsPerMonth: itemsPerMonth.toFixed(1),
-      thriftingPref,
-      wasteBagsPerWeek: bagsPerWeek.toFixed(1),
-      recyclesRegularly: Boolean(recyclesRegularly),
+      clothingItemsPerMonth: '0.0',
+      thriftingPref: 'none',
+      wasteBagsPerWeek: '0.0',
+      recyclesRegularly: false,
       baselineTransportKg: baselineTransportKg.toFixed(2),
       baselineEnergyKg: baselineEnergyKg.toFixed(2),
       baselineFoodKg: baselineFoodKg.toFixed(2),

@@ -1,4 +1,5 @@
 import React from 'react';
+import { AlertTriangle } from 'lucide-react';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -51,7 +52,7 @@ export default class ErrorBoundary extends React.Component {
               fontSize: '1.75rem',
               marginBottom: '1rem'
             }}>
-              ⚠️
+              <AlertTriangle size={28} />
             </div>
             <h2 style={{ fontSize: '1.5rem', color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
               Something interrupted this view

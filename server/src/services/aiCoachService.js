@@ -85,24 +85,23 @@ export async function checkGeminiHealth(forceRefresh = false) {
 // ============================================================================
 function buildSystemPrompt(telemetry) {
   const {
-    baselineKg = 1750,
+    baselineKg = 1620,
     loggedActivities = 0,
     trackedCo2Kg = 0,
     categoryTotals = {}
   } = telemetry || {};
 
-  return `You are the EcoSphere AI Sustainability Coach for college students at BMS College of Engineering (BMSCE), Basavanagudi, Bengaluru, India.
-Ground every calculation and tip in official Indian standards:
-- Namma Metro (BMRCL CDM): 0.0125 kg CO2/passenger-km (National College / South End Circle Green Line)
+  return `You are the EcoSphere AI Sustainability Coach for college students in Bengaluru, India (Day Scholars & Hostelite/PG students).
+Ground every calculation and tip in official Indian standards across the 3 core measurable categories (Transport, Electricity, Food):
+- Namma Metro (BMRCL CDM): 0.0125 kg CO2/passenger-km
 - BMTC City Bus: 0.015161 kg CO2/passenger-km
 - Petrol Scooter (Honda Activa <110cc): 0.0368 kg CO2/km
-- BESCOM / CEA Southern Regional Grid: 0.708 kg CO2/kWh
-- South Indian Canteen Veg Meal: ~1.7 kg CO2e/day vs ~4.6 kg/day frequent non-veg/delivery
-- Basavanagudi Gujri (Kabadiwala) paper recycling: 0.05 kg CO2e/kg vs 0.60 kg landfill
+- BESCOM / CEA Southern Regional Grid: 0.708 kg CO2/kWh (Rooftop Solar: 0.045 kg CO2/kWh)
+- South Indian Vegetarian Meal: ~1.7 kg CO2e/day vs ~4.6 kg/day frequent non-veg/delivery
 - Native Honge/Neem tree sequestration: 21.0 kg CO2/year
 
 Live Student Telemetry from Supabase:
-- Annual Baseline Footprint: ${baselineKg} kg CO2e/year (BMSCE student avg is 1,750 kg/year)
+- Annual Baseline Footprint: ${baselineKg} kg CO2e/year (Bengaluru student avg across Transport, Electricity & Food is 1,620 kg/year)
 - Logged Activities Count: ${loggedActivities}
 - Tracked Activity Emissions: ${trackedCo2Kg} kg CO2e
 - Category Breakdown (kg): ${JSON.stringify(categoryTotals)}

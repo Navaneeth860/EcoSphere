@@ -15,6 +15,8 @@ export const loginSchema = z.object({
 });
 
 export const onboardingSchema = z.object({
+  studentType: z.enum(['day_scholar', 'hostel_pg']).optional(),
+  householdSize: z.number().int().min(1).max(15).optional(),
   commuteMode: z.string().min(1),
   goingDistanceKm: z.number().min(0).max(200),
   comingDistanceKm: z.number().min(0).max(200),
@@ -22,14 +24,14 @@ export const onboardingSchema = z.object({
   housingType: z.string().min(1),
   electricityKwh: z.number().min(0).max(1000),
   dietType: z.string().min(1),
-  clothingItemsPerMonth: z.number().min(0).max(50),
-  thriftingPref: z.string().min(1),
-  wasteBagsPerWeek: z.number().min(0).max(20),
-  recyclesRegularly: z.boolean()
+  clothingItemsPerMonth: z.number().min(0).max(50).optional(),
+  thriftingPref: z.string().min(1).optional(),
+  wasteBagsPerWeek: z.number().min(0).max(20).optional(),
+  recyclesRegularly: z.boolean().optional()
 });
 
 export const activitySchema = z.object({
-  category: z.enum(['transport', 'energy', 'food', 'shopping', 'waste']),
+  category: z.enum(['transport', 'energy', 'food']),
   subtype: z.string().min(1),
   label: z.string().min(1).max(200),
   quantity: z.number().positive('Quantity must be greater than 0'),
@@ -40,7 +42,7 @@ export const activitySchema = z.object({
 
 export const goalSchema = z.object({
   title: z.string().min(3).max(200),
-  category: z.enum(['transport', 'energy', 'food', 'shopping', 'waste']),
+  category: z.enum(['transport', 'energy', 'food']),
   targetValue: z.number().positive(),
   unit: z.string().min(1).max(30),
   deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Deadline must be YYYY-MM-DD'),

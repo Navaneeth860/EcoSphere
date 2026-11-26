@@ -23,6 +23,7 @@ import {
   Send,
   Bot,
   ShieldCheck,
+  Leaf,
   Clock,
   CheckCircle2,
   X
@@ -127,10 +128,10 @@ export default function AiAssistantPage() {
   };
 
   const samplePrompts = [
-    'How does taking Namma Metro compare to riding my Activa to BMSCE?',
-    'What are the best hostel electricity saving tips for Bengaluru weather?',
-    'Why is a South Indian mess meal (Idli/Dosa/Rice) low in carbon?',
-    'How can selling old VTU exam notes to a Basavanagudi Gujri shop help?'
+    'How can a Day Scholar cut daily Bengaluru commute CO₂ with Namma Metro or BMTC?',
+    'What are the best home and hostel electricity saving tips for Bengaluru weather?',
+    'Why is a home-cooked South Indian meal (Idli/Dosa/Rice) low in carbon?',
+    'How much CO₂ do I save by switching from a petrol scooter to Namma Metro?'
   ];
 
   return (
@@ -139,9 +140,9 @@ export default function AiAssistantPage() {
       {/* Header */}
       <SectionHeader
         compact
-        eyebrow="BMSCE Bengaluru Campus Eco Advisor"
+        eyebrow="Bengaluru Student Eco Advisor"
         title="AI Sustainability Assistant"
-        subtitle="Scientifically grounded lifestyle recommendations tailored for Indian university students."
+        subtitle="Practical, Bengaluru-specific ways for Day Scholars and Hostelites to cut emissions."
       />
 
       <div
@@ -266,10 +267,13 @@ export default function AiAssistantPage() {
                         borderRadius: 'var(--radius-sm)',
                         color: m.sender === 'user' ? '#ffffff' : 'var(--accent-primary)',
                         fontWeight: 700,
-                        fontSize: '0.8125rem'
+                        fontSize: '0.8125rem',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.35rem'
                       }}
                     >
-                      🌱 Estimated Savings: {m.savings}
+                      <Leaf size={14} /> Estimated Savings: {m.savings}
                     </div>
                   )}
 
@@ -371,10 +375,10 @@ export default function AiAssistantPage() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', gap: '0.75rem' }}>
             <div>
               <h2 style={{ fontSize: '1.15rem', color: 'var(--text-primary)', marginBottom: '0.15rem' }}>
-                BMSCE Action Plan
+                Action Plan
               </h2>
               <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                {dbConnected ? 'Persisted in Supabase PostgreSQL from your live telemetry' : 'Curated for South Bengaluru student routines'}
+                {dbConnected ? 'Saved to your account based on your logged activities' : 'Tailored for Bengaluru student routines'}
               </p>
             </div>
             <StatusBadge variant="emerald">{recommendations.length} Action Items</StatusBadge>

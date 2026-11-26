@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { CheckCircle2, RefreshCw, Plus, Zap, X } from 'lucide-react';
-import confetti from 'canvas-confetti';
 import StatusBadge from './ui/StatusBadge';
 
 export default function DatabaseLiveModal({ isOpen, onClose }) {
@@ -68,9 +67,6 @@ export default function DatabaseLiveModal({ isOpen, onClose }) {
       });
       const data = await res.json();
       if (data.success) {
-        try {
-          confetti({ particleCount: 70, spread: 60, origin: { y: 0.5 } });
-        } catch (err) {}
         await fetchStatus();
       }
     } catch (err) {
@@ -83,7 +79,7 @@ export default function DatabaseLiveModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="modal-backdrop" style={{ zIndex: 9999 }} role="dialog" aria-modal="true" aria-label="Supabase PostgreSQL Verification Hub">
+    <div className="modal-backdrop" style={{ zIndex: 9999 }} role="dialog" aria-modal="true" aria-label="Database & AI Status">
       <div
         className="card"
         style={{
@@ -99,13 +95,13 @@ export default function DatabaseLiveModal({ isOpen, onClose }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', gap: '1rem' }}>
           <div>
             <div style={{ marginBottom: '0.5rem' }}>
-              <StatusBadge variant="emerald">LIVE POSTGRESQL CLOUD DATABASE</StatusBadge>
+              <StatusBadge variant="emerald">POSTGRESQL CLOUD DATABASE</StatusBadge>
             </div>
             <h2 style={{ fontSize: '1.35rem', color: 'var(--text-primary)', margin: 0 }}>
-              Supabase PostgreSQL Verification Hub
+              Database &amp; AI Status
             </h2>
             <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
-              Live real-time roundtrip between EcoSphere React client & Supabase cloud host.
+              Live connection status between EcoSphere, Supabase PostgreSQL, and Gemini AI.
             </p>
           </div>
           <button type="button" onClick={onClose} className="icon-btn" aria-label="Close">
@@ -170,7 +166,7 @@ export default function DatabaseLiveModal({ isOpen, onClose }) {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', gap: '0.5rem' }}>
             <div style={{ fontWeight: 700, color: 'var(--accent-primary)', fontSize: '0.875rem', display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
-              <Zap size={15} /> Live Write Demonstration (Real Cloud Insert)
+              <Zap size={15} /> Quick Database Write Test
             </div>
             <button
               type="button"
@@ -208,9 +204,8 @@ export default function DatabaseLiveModal({ isOpen, onClose }) {
                 style={{ padding: '0.45rem 0.65rem', fontSize: '0.8125rem' }}
               >
                 <option value="transport">Transit (Metro)</option>
-                <option value="food">Canteen / Mess</option>
-                <option value="energy">Hostel Power</option>
-                <option value="waste">Kabadiwala Scrap</option>
+                <option value="food">Meals (Home / Canteen)</option>
+                <option value="energy">Power (Home / Hostel)</option>
               </select>
             </div>
             <div>

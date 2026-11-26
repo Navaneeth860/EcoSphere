@@ -53,6 +53,21 @@ import api from '../services/api';
 // Create React Context instance
 const CarbonContext = createContext(null);
 
+const CORE_CATEGORIES = new Set(['transport', 'energy', 'food']);
+const filterCoreItems = (list) =>
+  Array.isArray(list) ? list.filter((item) => CORE_CATEGORIES.has(item?.category)) : [];
+
+const filterCoreBadges = (list) =>
+  Array.isArray(list)
+    ? list.filter(
+        (b) =>
+          b?.category !== 'waste' &&
+          b?.category !== 'shopping' &&
+          b?.id !== 'badge_gujri_hero' &&
+          b?.name !== 'Namma Gujri Hero'
+      )
+    : [];
+
 export function CarbonProvider({ children }) {
 
   // ============================================================================
@@ -63,10 +78,10 @@ export function CarbonProvider({ children }) {
   // ============================================================================
   // STATE: CARBON FOOTPRINT DATA & CLOUD CONNECTION FLAGS
   // ============================================================================
-  const [activities, setActivities] = useState(() => getStoredData('activities', INITIAL_ACTIVITIES));
+  const [activities, setActivities] = useState(() => filterCoreItems(getStoredData('activities', INITIAL_ACTIVITIES)));
   const [onboardingData, setOnboardingData] = useState(() => getStoredData('onboarding', INITIAL_ONBOARDING_DATA));
-  const [goals, setGoals] = useState(() => getStoredData('goals', INITIAL_GOALS));
-  const [badges, setBadges] = useState(() => getStoredData('badges', INITIAL_BADGES));
+  const [goals, setGoals] = useState(() => filterCoreItems(getStoredData('goals', INITIAL_GOALS)));
+  const [badges, setBadges] = useState(() => filterCoreBadges(getStoredData('badges', INITIAL_BADGES)));
   const [recommendations, setRecommendations] = useState([]);
   const [recommendationsMeta, setRecommendationsMeta] = useState(null);
   const [analyticsSummary, setAnalyticsSummary] = useState(null);
@@ -143,7 +158,7 @@ export function CarbonProvider({ children }) {
       if (actsRes.status === 'fulfilled' && actsRes.value?.success) {
         setDbConnected(true);
         if (Array.isArray(actsRes.value.data) && actsRes.value.data.length > 0) {
-          setActivities(actsRes.value.data);
+          setActivities(filterCoreItems(actsRes.value.data));
         }
       }
 
@@ -161,7 +176,7 @@ export function CarbonProvider({ children }) {
       if (goalsRes.status === 'fulfilled' && goalsRes.value?.success) {
         setDbConnected(true);
         if (Array.isArray(goalsRes.value.data) && goalsRes.value.data.length > 0) {
-          setGoals(goalsRes.value.data);
+          setGoals(filterCoreItems(goalsRes.value.data));
         }
       }
 
@@ -172,12 +187,12 @@ export function CarbonProvider({ children }) {
 
       // Handle automated badges response
       if (badgesRes.status === 'fulfilled' && badgesRes.value?.success && Array.isArray(badgesRes.value.data)) {
-        setBadges(badgesRes.value.data);
+        setBadges(filterCoreBadges(badgesRes.value.data));
       }
 
       // Handle persistent recommendations response
       if (recsRes.status === 'fulfilled' && recsRes.value?.success && Array.isArray(recsRes.value.data)) {
-        setRecommendations(recsRes.value.data);
+        setRecommendations(filterCoreItems(recsRes.value.data));
         setRecommendationsMeta({
           highestCategory: recsRes.value.highestCategory,
           highestAmount: recsRes.value.highestAmount,
@@ -208,7 +223,7 @@ export function CarbonProvider({ children }) {
   // MEMOIZED CALCULATION: CATEGORY-WISE FOOTPRINT TOTALS
   // ============================================================================
   const activityEmissionsByCategory = useMemo(() => {
-    const totals = { transport: 0, energy: 0, food: 0, shopping: 0, waste: 0 };
+    const totals = { transport: 0, energy: 0, food: 0 };
     activities.forEach(act => {
       if (totals[act.category] !== undefined) {
         totals[act.category] += Number(act.co2Kg || 0);
@@ -218,9 +233,7 @@ export function CarbonProvider({ children }) {
       transport: parseFloat(totals.transport.toFixed(2)),
       energy: parseFloat(totals.energy.toFixed(2)),
       food: parseFloat(totals.food.toFixed(2)),
-      shopping: parseFloat(totals.shopping.toFixed(2)),
-      waste: parseFloat(totals.waste.toFixed(2)),
-      total: parseFloat((totals.transport + totals.energy + totals.food + totals.shopping + totals.waste).toFixed(2))
+      total: parseFloat((totals.transport + totals.energy + totals.food).toFixed(2))
     };
   }, [activities]);
 
@@ -450,7 +463,7 @@ export function CarbonProvider({ children }) {
       title: rec.title,
       category: rec.category || 'transport',
       targetValue: 10,
-      unit: rec.category === 'waste' ? 'kg' : rec.category === 'food' ? 'meals' : 'actions',
+      unit: rec.category === 'food' ? 'meals' : rec.category === 'energy' ? 'kWh' : 'trips',
       deadline: futureDate,
       co2SavingsKg: Number(rec.impactKg || 25)
     });

@@ -188,6 +188,26 @@ const SEED_EMISSION_FACTORS = [
     region: 'Karnataka / BESCOM'
   },
   {
+    id: 'energy_family_home',
+    category: 'energy',
+    subtype: 'family_home',
+    factorValue: '0.708000',
+    unit: 'kg CO₂/kWh',
+    label: 'Day Scholar Family Home (BESCOM Grid)',
+    source: 'CEA Baseline Southern Regional Grid',
+    region: 'Karnataka / BESCOM'
+  },
+  {
+    id: 'energy_family_home_solar',
+    category: 'energy',
+    subtype: 'family_home_solar',
+    factorValue: '0.045000',
+    unit: 'kg CO₂/kWh',
+    label: 'Day Scholar Home with Rooftop Solar',
+    source: 'Life-cycle assessment Karnataka Renewable Energy',
+    region: 'Karnataka'
+  },
+  {
     id: 'energy_rooftop_solar',
     category: 'energy',
     subtype: 'rooftop_solar',
@@ -248,80 +268,6 @@ const SEED_EMISSION_FACTORS = [
     label: 'Regular Non-Vegetarian (Frequent chicken, mutton, or fish)',
     source: 'Indian Dietary Carbon Assessment',
     region: 'India'
-  },
-
-  // 4. Shopping & Academic Supplies
-  {
-    id: 'shopping_clothing_desi',
-    category: 'shopping',
-    subtype: 'clothing_desi',
-    factorValue: '7.500000',
-    unit: 'kg CO₂e/item',
-    label: 'New Cotton Kurta / Shirt / Jeans from Gandhi Bazaar / Commercial St',
-    source: 'Textile Carbon Assessment India',
-    region: 'Karnataka'
-  },
-  {
-    id: 'shopping_thrift_clothes',
-    category: 'shopping',
-    subtype: 'thrift_clothes',
-    factorValue: '0.800000',
-    unit: 'kg CO₂e/item',
-    label: 'Thrifted / Pre-loved Clothes (Student Swap / Flea Market)',
-    source: 'WRAP / Circular Fashion Study',
-    region: 'Bengaluru'
-  },
-  {
-    id: 'shopping_books_photocopy',
-    category: 'shopping',
-    subtype: 'books_photocopy',
-    factorValue: '1.000000',
-    unit: 'kg CO₂e/bundle',
-    label: 'VTU / BMSCE Engineering Xerox Notes & Textbooks',
-    source: 'Paper Life-Cycle Assessment',
-    region: 'Karnataka'
-  },
-  {
-    id: 'shopping_electronics',
-    category: 'shopping',
-    subtype: 'electronics',
-    factorValue: '68.000000',
-    unit: 'kg CO₂e/item',
-    label: 'Mobile Phone / Electronics Accessory (Lifecycle amortized)',
-    source: 'Manufacturer Product Carbon Footprints',
-    region: 'Global/India'
-  },
-
-  // 5. Waste & Scrap Recycling
-  {
-    id: 'waste_municipal_dump',
-    category: 'waste',
-    subtype: 'municipal_dump',
-    factorValue: '0.600000',
-    unit: 'kg CO₂e/kg',
-    label: 'BBMP Mixed Waste to Landfill',
-    source: 'BBMP Solid Waste Assessment & EPA WARM',
-    region: 'Bengaluru Urban'
-  },
-  {
-    id: 'waste_kabadiwala_recycled',
-    category: 'waste',
-    subtype: 'kabadiwala_recycled',
-    factorValue: '0.050000',
-    unit: 'kg CO₂e/kg',
-    label: 'Given to Local Basavanagudi Gujri Shop (Kabadiwala / Raddi Scrap)',
-    source: 'Circular Economy Informal Recycling Study',
-    region: 'Bengaluru Urban'
-  },
-  {
-    id: 'waste_hostel_compost',
-    category: 'waste',
-    subtype: 'hostel_compost',
-    factorValue: '0.035000',
-    unit: 'kg CO₂e/kg',
-    label: 'Hostel Mess Wet Waste Composted on Campus',
-    source: 'Organic Composting Guidelines',
-    region: 'Campus / Urban'
   }
 ];
 
@@ -342,14 +288,6 @@ const SEED_BADGES = [
     icon: 'Bike',
     category: 'transport',
     triggerRule: 'active_travel_gte_5'
-  },
-  {
-    id: 'badge_gujri_hero',
-    name: 'Namma Gujri Hero',
-    description: 'Diverted campus raddi scrap to recycling',
-    icon: 'Recycle',
-    category: 'waste',
-    triggerRule: 'kabadiwala_scrap_gte_5'
   },
   {
     id: 'badge_bmsce_energy',
@@ -458,16 +396,16 @@ async function seed() {
         housingType: 'hostel_room',
         electricityKwh: '55.00',
         dietType: 'pure_veg',
-        clothingItemsPerMonth: '1.0',
-        thriftingPref: 'occasional',
-        wasteBagsPerWeek: '1.5',
-        recyclesRegularly: true,
-        baselineTransportKg: '33.75',
+        clothingItemsPerMonth: '0.0',
+        thriftingPref: 'none',
+        wasteBagsPerWeek: '0.0',
+        recyclesRegularly: false,
+        baselineTransportKg: '67.50',
         baselineEnergyKg: '467.28',
         baselineFoodKg: '620.50',
-        baselineShoppingKg: '110.00',
-        baselineWasteKg: '16.38',
-        baselineTotalKg: '1248.00'
+        baselineShoppingKg: '0.00',
+        baselineWasteKg: '0.00',
+        baselineTotalKg: '1155.28'
       });
       console.log('Seeded onboarding baseline for Chetan Rao');
     }
@@ -511,18 +449,6 @@ async function seed() {
           factorValueApplied: '0.015161',
           emissionFactorId: 'transport_bus_city',
           note: 'BMTC Student Bus Pass commute'
-        },
-        {
-          userId: studentId,
-          category: 'waste',
-          subtype: 'kabadiwala_recycled',
-          label: 'Given Old Assignments & Newspapers to Local Basavanagudi Gujri Shop',
-          quantity: '7.00',
-          unit: 'kg',
-          co2Kg: '0.350',
-          factorValueApplied: '0.050000',
-          emissionFactorId: 'waste_kabadiwala_recycled',
-          note: 'Paper recycling scrap diversion'
         }
       ]);
       console.log('Seeded initial student activities for Chetan Rao');
@@ -553,17 +479,6 @@ async function seed() {
           deadline: '2026-11-10',
           status: 'in_progress',
           co2SavingsKg: '14.50'
-        },
-        {
-          userId: studentId,
-          title: 'Sort all BMSCE exam paper scrap to Gujri shop / BBMP Dry Waste Centre',
-          category: 'waste',
-          targetValue: '10.00',
-          currentValue: '10.00',
-          unit: 'kg',
-          deadline: '2026-10-31',
-          status: 'achieved',
-          co2SavingsKg: '16.00'
         }
       ]);
       console.log('Seeded student sustainability goals');

@@ -32,18 +32,15 @@ import {
   Sparkles,
   Bike,
   Salad,
-  ShoppingBag,
   Zap,
   Trash2,
   Cloud,
   RefreshCw,
   Train,
-  Recycle,
   Lock
 } from 'lucide-react';
 import { useCarbon } from '../context/CarbonContext';
 import { useAuth } from '../context/AuthContext';
-import confetti from 'canvas-confetti';
 import KpiCard from '../components/ui/KpiCard';
 import SectionHeader from '../components/ui/SectionHeader';
 import StatusBadge from '../components/ui/StatusBadge';
@@ -52,18 +49,14 @@ import ProgressBar from '../components/ui/ProgressBar';
 const CATEGORY_BADGE_VARIANT = {
   transport: 'blue',
   food: 'emerald',
-  energy: 'amber',
-  shopping: 'purple',
-  waste: 'rose'
+  energy: 'amber'
 };
 
 function renderBadgeIcon(iconName, size = 24) {
   switch (iconName) {
     case 'Train': return <Train size={size} />;
-    case 'Recycle': return <Recycle size={size} />;
     case 'Bike': return <Bike size={size} />;
     case 'Salad': return <Salad size={size} />;
-    case 'ShoppingBag': return <ShoppingBag size={size} />;
     case 'Zap': return <Zap size={size} />;
     default: return <Award size={size} />;
   }
@@ -127,15 +120,6 @@ export default function GoalsPage() {
   // ============================================================================
   const handleIncrement = (g) => {
     updateGoalProgress(g.id, 1);
-    if (g.currentValue + 1 >= g.targetValue) {
-      try {
-        confetti({
-          particleCount: 100,
-          spread: 70,
-          origin: { y: 0.6 }
-        });
-      } catch (err) {}
-    }
   };
 
   // ============================================================================
@@ -623,16 +607,12 @@ export default function GoalsPage() {
                     if (c === 'transport') { setNewUnit('trips'); setNewCo2Savings(15); }
                     if (c === 'food') { setNewUnit('meals'); setNewCo2Savings(12); }
                     if (c === 'energy') { setNewUnit('kWh'); setNewCo2Savings(20); }
-                    if (c === 'shopping') { setNewUnit('items'); setNewCo2Savings(25); }
-                    if (c === 'waste') { setNewUnit('kg'); setNewCo2Savings(8); }
                   }}
                   className="form-select"
                 >
                   <option value="transport">Transportation</option>
-                  <option value="food">Food & Diet</option>
-                  <option value="energy">Dorm Energy</option>
-                  <option value="shopping">Shopping & Thrift</option>
-                  <option value="waste">Waste & Recycling</option>
+                  <option value="food">Food &amp; Diet</option>
+                  <option value="energy">Home / Hostel Energy</option>
                 </select>
               </div>
 

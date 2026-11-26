@@ -51,18 +51,6 @@ export function generateSmartRecommendations(baseline, activities) {
     });
   }
 
-  // Waste & Local Gujri shop
-  recommendations.push({
-    id: 'rec_waste_01',
-    title: 'Sell VTU Question Banks & Assignment Paper to Gandhi Bazaar Gujri',
-    category: 'waste',
-    impactKg: 40,
-    costSavings: 'Earn ₹150–₹250 cash per semester',
-    difficulty: 'Easy',
-    summary: 'Basavanagudi and Gandhi Bazaar have active local raddi/scrap recyclers (Gujri). Diverting exam notes from BBMP municipal landfills prevents organic decomposition and methane emissions.',
-    sourceRef: 'BBMP Solid Waste Management Circular Guidelines'
-  });
-
   return {
     highestCategory: highestCategory[0],
     highestAmount: highestCategory[1],
@@ -109,23 +97,13 @@ Sticking to vegetarian mess meals on weekdays cuts ~240 kg CO₂e annually while
     };
   }
 
-  if (q.includes('waste') || q.includes('gujri') || q.includes('raddi') || q.includes('recycle') || q.includes('bbmp')) {
-    return {
-      answer: `Basavanagudi has a well-established informal Gujri (raddi) recycling network:
-- Dumping old lab records and Xerox question banks into BBMP municipal bins sends them to landfills, releasing methane (0.60 kg CO₂/kg).
-- Selling your end-of-semester bundles to a local Gujri shop recycles the paper at only 0.05 kg CO₂/kg and earns you pocket money (₹14–₹18/kg)!`,
-      estimatedSavings: '35–55 kg CO₂ / year + Pocket Money',
-      tags: ['Gujri Scrap', 'BBMP Circular Economy', 'Basavanagudi']
-    };
-  }
-
   return {
-    answer: `Based on your BMSCE Bengaluru footprint (${baseline.total} kg CO₂e/yr), your greatest reduction opportunity is in ${sortedCategoryName(baseline.breakdown)}.
-1. Use Namma Metro Green Line or BMTC buses for college commutes.
-2. Moderate geyser usage in the hostel.
+    answer: `Based on your Bengaluru student footprint (${baseline.total} kg CO₂e/yr), your greatest reduction opportunity is in ${sortedCategoryName(baseline.breakdown)}.
+1. Use Namma Metro Green/Purple Line or BMTC buses for college commutes.
+2. Moderate geyser/AC usage at home or hostel.
 3. Track your daily habits in the Goals tab!`,
     estimatedSavings: 'Up to 25% footprint reduction',
-    tags: ['Overview', 'BMSCE Custom Strategy']
+    tags: ['Overview', 'Bengaluru Student Strategy']
   };
 }
 

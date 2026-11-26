@@ -11,7 +11,7 @@ export const BENGALURU_COLLEGES = [
     metroLine: 'Green Line',
     nearestMetro: 'National College / Lalbagh (0.9 km)',
     bmtcHub: 'Basavanagudi / K.R. Market Corridor',
-    studentAvgKg: 1750,
+    studentAvgKg: 1620,
     greenScore: 86,
     highlights: [
       'Direct Green Line Namma Metro walkability from National College',
@@ -28,7 +28,7 @@ export const BENGALURU_COLLEGES = [
     metroLine: 'Purple Line',
     nearestMetro: 'Pattanagere Metro Station (0.4 km)',
     bmtcHub: 'Mysore Road Satellite Bus Corridor',
-    studentAvgKg: 1750,
+    studentAvgKg: 1620,
     greenScore: 89,
     highlights: [
       'Metro station right outside the main campus gate (Purple Line)',
@@ -45,7 +45,7 @@ export const BENGALURU_COLLEGES = [
     metroLine: 'Green Line',
     nearestMetro: 'Sandal Soap Factory / Yeshwanthpur (2.2 km)',
     bmtcHub: 'Mathikere / New BEL Road BMTC Feeder',
-    studentAvgKg: 1750,
+    studentAvgKg: 1620,
     greenScore: 83,
     highlights: [
       'Connected via Green Line + BMTC feeder buses on New BEL Road',
@@ -62,7 +62,7 @@ export const BENGALURU_COLLEGES = [
     metroLine: 'Green Line',
     nearestMetro: 'Banashankari / Nayandahalli (3.0 km)',
     bmtcHub: 'Outer Ring Road (500D / Vajra Express)',
-    studentAvgKg: 1750,
+    studentAvgKg: 1620,
     greenScore: 82,
     highlights: [
       'High-frequency BMTC Ring Road bus connectivity',
@@ -79,7 +79,7 @@ export const BENGALURU_COLLEGES = [
     metroLine: 'Green Line',
     nearestMetro: 'National College / K.R. Market (0.7 km)',
     bmtcHub: 'K.R. Market / Lalbagh West Gate',
-    studentAvgKg: 1750,
+    studentAvgKg: 1620,
     greenScore: 85,
     highlights: [
       '700m walk from National College & K.R. Market Metro stations',

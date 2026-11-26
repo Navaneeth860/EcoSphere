@@ -28,7 +28,7 @@ import { pool } from '../db/index.js';
 // ============================================================================
 // CONFIGURATION: BENGALURU STUDENT MONTHLY BENCHMARK (kg CO2e / month)
 // ============================================================================
-const PEER_MONTHLY_AVG = 145;
+const PEER_MONTHLY_AVG = 135;
 
 // ============================================================================
 // CONTROLLER METHOD: GET USER SQL ANALYTICS SUMMARY
@@ -96,16 +96,12 @@ export async function getAnalyticsSummary(req, res, next) {
     const categoryTotals = {
       transport: 0,
       energy: 0,
-      food: 0,
-      shopping: 0,
-      waste: 0
+      food: 0
     };
     const categoryCounts = {
       transport: 0,
       energy: 0,
-      food: 0,
-      shopping: 0,
-      waste: 0
+      food: 0
     };
 
     catRes.rows.forEach(row => {

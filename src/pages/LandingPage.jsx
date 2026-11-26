@@ -6,6 +6,12 @@ import {
   Sparkles,
   CheckCircle2,
   Train,
+  Bus,
+  Bike,
+  Navigation,
+  Leaf,
+  AlertTriangle,
+  Zap,
   ArrowRightLeft
 } from 'lucide-react';
 import { INDIA_EMISSION_FACTORS } from '../services/carbonEngine';
@@ -22,9 +28,9 @@ export default function LandingPage() {
   const transportFactor = INDIA_EMISSION_FACTORS.transport[commuteMode]?.factor || 0.0125;
   const annualCommuteKg = roundTripKm * transportFactor * (commuteDays * 36);
   const annualDietKg = (INDIA_EMISSION_FACTORS.food[dietChoice]?.factor || 1.7) * 365;
-  const annualHostelAndOtherKg = 510 + 40 + 20;
+  const annualElectricityKg = 510;
 
-  const calculatedEstimate = Math.round(annualCommuteKg + annualDietKg + annualHostelAndOtherKg);
+  const calculatedEstimate = Math.round(annualCommuteKg + annualDietKg + annualElectricityKg);
 
   return (
     <div className="animate-fade-in">
@@ -51,7 +57,7 @@ export default function LandingPage() {
             <div>
               <div style={{ marginBottom: '1.25rem' }}>
                 <StatusBadge variant="emerald">
-                  <Sparkles size={14} /> B.M.S. College of Engineering (BMSCE), Bengaluru
+                  <Sparkles size={14} /> Built by Students • Bengaluru Campuses
                 </StatusBadge>
               </div>
 
@@ -63,9 +69,9 @@ export default function LandingPage() {
                   color: 'var(--text-primary)'
                 }}
               >
-                Track your student carbon footprint. <br />
+                Know your carbon footprint. <br />
                 <span style={{ color: 'var(--accent-primary)' }}>
-                  Built for South Bengaluru.
+                  Cut it every semester.
                 </span>
               </h1>
 
@@ -78,32 +84,27 @@ export default function LandingPage() {
                   maxWidth: '540px'
                 }}
               >
-                <strong style={{ color: 'var(--text-primary)' }}>EcoSphere</strong> gives students of{' '}
-                <strong style={{ color: 'var(--text-primary)' }}>BMSCE (Bull Temple Road, Basavanagudi)</strong> and Karnataka universities precision carbon tracking calibrated to{' '}
-                <strong style={{ color: 'var(--text-primary)' }}>Namma Metro</strong>,{' '}
-                <strong style={{ color: 'var(--text-primary)' }}>BMTC City Buses</strong>,{' '}
-                <strong style={{ color: 'var(--text-primary)' }}>BESCOM electricity metrics</strong>, and{' '}
-                <strong style={{ color: 'var(--text-primary)' }}>Govt of India GHG Program factors</strong>.
+                <strong style={{ color: 'var(--text-primary)' }}>EcoSphere</strong> helps Bengaluru college students track daily commutes, hostel electricity, canteen meals, and waste using real Indian emission numbers.
               </p>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.875rem', marginBottom: '2rem' }}>
                 <Link to="/register" className="btn-primary" style={{ padding: '0.8rem 1.5rem', fontSize: '0.95rem' }}>
-                  Start 2-Min BMSCE Audit <ArrowRight size={17} />
+                  Start 2-Min Survey <ArrowRight size={17} />
                 </Link>
                 <Link to="/dashboard" className="btn-secondary" style={{ padding: '0.8rem 1.35rem', fontSize: '0.95rem' }}>
-                  View Demo Student Hub
+                  Open Demo Dashboard
                 </Link>
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <CheckCircle2 size={15} color="var(--accent-primary)" /> Namma Metro & BMTC Calibrated
+                  <CheckCircle2 size={15} color="var(--accent-primary)" /> Namma Metro & BMTC
                 </span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <CheckCircle2 size={15} color="var(--accent-primary)" /> BESCOM Karnataka Grid (CEA)
+                  <CheckCircle2 size={15} color="var(--accent-primary)" /> BESCOM Grid Data
                 </span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <CheckCircle2 size={15} color="var(--accent-primary)" /> India GHG Program (WRI / TERI)
+                  <CheckCircle2 size={15} color="var(--accent-primary)" /> India GHG Factors
                 </span>
               </div>
             </div>
@@ -124,33 +125,47 @@ export default function LandingPage() {
                     <label className="form-label">Primary Commute to Basavanagudi / BMSCE</label>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(76px, 1fr))', gap: '0.4rem' }}>
                       {[
-                        { id: 'metro', label: 'Namma Metro', icon: '🚇' },
-                        { id: 'bus_city', label: 'BMTC Bus', icon: '🚌' },
-                        { id: 'scooter_petrol', label: 'Honda Activa', icon: '🛵' },
-                        { id: 'auto_cng', label: 'Namma Auto', icon: '🛺' }
+                        { id: 'metro', label: 'Namma Metro', Icon: Train, color: '#10B981', softBg: 'rgba(16, 185, 129, 0.16)' },
+                        { id: 'bus_city', label: 'BMTC Bus', Icon: Bus, color: '#0EA5E9', softBg: 'rgba(14, 165, 233, 0.16)' },
+                        { id: 'scooter_petrol', label: 'Honda Activa', Icon: Bike, color: '#F59E0B', softBg: 'rgba(245, 158, 11, 0.16)' },
+                        { id: 'auto_cng', label: 'Namma Auto', Icon: Navigation, color: '#8B5CF6', softBg: 'rgba(139, 92, 246, 0.16)' }
                       ].map((item) => {
                         const active = commuteMode === item.id;
+                        const ModeIcon = item.Icon;
                         return (
                           <button
                             key={item.id}
                             type="button"
                             onClick={() => setCommuteMode(item.id)}
                             style={{
-                              padding: '0.5rem 0.25rem',
+                              padding: '0.55rem 0.25rem',
                               borderRadius: 'var(--radius-sm)',
-                              border: `1px solid ${active ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                              backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                              color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                              border: `1.5px solid ${active ? item.color : 'var(--border-color)'}`,
+                              backgroundColor: active ? item.softBg : 'var(--bg-surface)',
+                              color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
                               fontWeight: 600,
                               fontSize: '0.74rem',
                               display: 'flex',
                               flexDirection: 'column',
                               alignItems: 'center',
-                              gap: '0.2rem',
+                              gap: '0.3rem',
                               cursor: 'pointer'
                             }}
                           >
-                            <span style={{ fontSize: '1.1rem' }}>{item.icon}</span>
+                            <span
+                              style={{
+                                width: '1.85rem',
+                                height: '1.85rem',
+                                borderRadius: '0.45rem',
+                                backgroundColor: active ? item.color : item.softBg,
+                                color: active ? '#ffffff' : item.color,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
+                              }}
+                            >
+                              <ModeIcon size={15} strokeWidth={2.2} />
+                            </span>
                             {item.label}
                           </button>
                         );
@@ -237,17 +252,23 @@ export default function LandingPage() {
                     {calculatedEstimate.toLocaleString()} <span style={{ fontSize: '0.95rem', fontWeight: 600 }}>kg CO₂e / yr</span>
                   </div>
                   <div style={{ fontSize: '0.8125rem', color: 'var(--text-primary)' }}>
-                    {calculatedEstimate < 1750 ? (
-                      <span>🌿 <strong>{Math.round(1750 - calculatedEstimate)} kg lower</strong> than Bengaluru student avg (1,750 kg)</span>
+                    {calculatedEstimate < 1620 ? (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', justifyContent: 'center' }}>
+                        <Leaf size={14} color="var(--accent-primary)" />
+                        <span><strong>{Math.round(1620 - calculatedEstimate)} kg lower</strong> than Bengaluru student avg (1,620 kg)</span>
+                      </span>
                     ) : (
-                      <span>⚠️ <strong>{Math.round(calculatedEstimate - 1750)} kg higher</strong> than Bengaluru student avg. Easy to optimize with Namma Metro!</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', justifyContent: 'center' }}>
+                        <AlertTriangle size={14} color="var(--energy-color)" />
+                        <span><strong>{Math.round(calculatedEstimate - 1620)} kg higher</strong> than Bengaluru student avg. Easy to optimize with Namma Metro!</span>
+                      </span>
                     )}
                   </div>
                 </div>
 
                 <div style={{ textAlign: 'center', marginTop: '0.875rem' }}>
                   <Link to="/onboarding" style={{ fontSize: '0.84rem', color: 'var(--accent-primary)', fontWeight: 600 }}>
-                    Take complete 5-step BMSCE student baseline survey →
+                    Take complete 3-step student baseline survey →
                   </Link>
                 </div>
               </div>
@@ -290,8 +311,8 @@ export default function LandingPage() {
             </div>
 
             <div className="card">
-              <div style={{ padding: '0.75rem', backgroundColor: 'rgba(245, 158, 11, 0.12)', borderRadius: 'var(--radius-sm)', width: 'fit-content', color: '#f59e0b', marginBottom: '0.875rem' }}>
-                <span style={{ fontSize: '1.35rem' }}>⚡</span>
+              <div style={{ padding: '0.75rem', backgroundColor: 'rgba(245, 158, 11, 0.12)', borderRadius: 'var(--radius-sm)', width: 'fit-content', color: '#f59e0b', marginBottom: '0.875rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Zap size={22} />
               </div>
               <h3 style={{ fontSize: '1.1rem', marginBottom: '0.45rem', color: 'var(--text-primary)' }}>BESCOM Regional Grid Factors</h3>
               <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>

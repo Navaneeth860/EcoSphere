@@ -54,6 +54,8 @@ const DEFAULT_FACTORS = {
     hostel_ac_room: 0.708,
     pg_sharing: 0.708,
     independent_flat: 0.708,
+    family_home: 0.708,
+    family_home_solar: 0.045,
     rooftop_solar: 0.045
   },
   food: {
@@ -62,20 +64,6 @@ const DEFAULT_FACTORS = {
     vegan_indian: 1.25,
     occasional_nonveg: 2.8,
     regular_nonveg: 4.6
-  },
-  shopping: {
-    clothing_desi: 7.5,
-    thrift_clothes: 0.8,
-    books_photocopy: 1.0,
-    electronics: 68.0
-  },
-  waste: {
-    municipal_dump: 0.60,
-    kabadiwala_recycled: 0.05,
-    hostel_compost: 0.035,
-    segregated_recycling: 0.05,
-    mixed_waste_landfill: 0.60,
-    compost_wet_waste: 0.035
   }
 };
 

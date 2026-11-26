@@ -163,7 +163,19 @@ export const INDIA_EMISSION_FACTORS = {
       defaultKwhPerMonth: 170, 
       label: 'Shared Student 2BHK/3BHK Flat (Banashankari / Gandhi Bazaar)' 
     },
-    rooftop_solar: { 
+    family_home: { 
+      factor: 0.708, 
+      unit: 'kg CO₂/kWh', 
+      defaultKwhPerMonth: 55, 
+      label: 'Day Scholar Family Home (BESCOM bill split by household size)' 
+    },
+    family_home_solar: { 
+      factor: 0.045, 
+      unit: 'kg CO₂/kWh', 
+      defaultKwhPerMonth: 55, 
+      label: 'Day Scholar Home with Rooftop Solar' 
+    },
+    rooftop_solar: {  
       factor: 0.045, 
       unit: 'kg CO₂/kWh', 
       defaultKwhPerMonth: 75, 
@@ -198,51 +210,6 @@ export const INDIA_EMISSION_FACTORS = {
       factor: 4.6, 
       unit: 'kg CO₂e/day', 
       label: 'Regular Non-Vegetarian (Frequent chicken, mutton, or fish)' 
-    }
-  },
-
-  // --- SUBSECTION 1.4: SHOPPING & GOODS FACTORS (kg CO2e per item) ---
-  // Source: VTU Academic Supplies & Bengaluru Apparel Supply Chain Studies
-  shopping: {
-    clothing_desi: { 
-      factor: 7.5, 
-      unit: 'kg CO₂e/item', 
-      label: 'New Cotton Kurta / Shirt / Jeans from Commercial Street / Jayanagar 4th Block' 
-    },
-    thrift_clothes: { 
-      factor: 0.8, 
-      unit: 'kg CO₂e/item', 
-      label: 'Thrifted / Pre-loved Clothes (Flea Markets / Student Swap)' 
-    },
-    books_photocopy: { 
-      factor: 1.0, 
-      unit: 'kg CO₂e/bundle', 
-      label: 'VTU / BMSCE Engineering Xerox Notes & Textbooks' 
-    },
-    electronics: { 
-      factor: 68.0, 
-      unit: 'kg CO₂e/item', 
-      label: 'Laptop / Mobile replacement (SP Road electronics amortized)' 
-    }
-  },
-
-  // --- SUBSECTION 1.5: SOLID WASTE & RECYCLING FACTORS (kg CO2e per kg) ---
-  // Source: BBMP Municipal Solid Waste Baseline & Kabadiwala Diverted Landfill Studies
-  waste: {
-    municipal_dump: { 
-      factor: 0.60, 
-      unit: 'kg CO₂e/kg', 
-      label: 'BBMP Mixed Waste to Landfill' 
-    },
-    kabadiwala_recycled: { 
-      factor: 0.05, 
-      unit: 'kg CO₂e/kg', 
-      label: 'Given to Local Bengaluru Raddi / Gujri Shop (Kabadiwala)' 
-    },
-    hostel_compost: { 
-      factor: 0.035, 
-      unit: 'kg CO₂e/kg', 
-      label: 'BMSCE Hostel Wet Waste Composted / Bio-digester' 
     }
   }
 };
@@ -284,14 +251,15 @@ export function calculateBaselineAnnual(onboardingData) {
   // Fallback defaults if onboarding data has not been provided yet
   if (!onboardingData) {
     return {
-      total: 1540,
-      breakdown: { transport: 380, energy: 510, food: 590, shopping: 40, waste: 20 }
+      total: 1480,
+      breakdown: { transport: 380, energy: 510, food: 590 }
     };
   }
 
   // --- CALCULATION BLOCK 3.1: COMMUTE (GOING + COMING ASYMMETRIC SPLIT) ---
-  // Default: 180 college working days per year (approx. 36 academic weeks * 5 days)
-  const collegeDaysPerYear = 180;
+  // Default: 5 days/week * 36 academic weeks = 180 college working days per year
+  const daysPerWeek = Math.max(1, Math.min(7, parseInt(onboardingData.commuteDaysPerWeek, 10) || 5));
+  const collegeDaysPerYear = daysPerWeek * 36;
   const goingKm = parseFloat(onboardingData.goingDistanceKm) || parseFloat(onboardingData.commuteDistanceKm) || 7.5;
   const comingKm = parseFloat(onboardingData.comingDistanceKm) || goingKm;
   const roundTripKm = goingKm + comingKm;
@@ -304,9 +272,11 @@ export function calculateBaselineAnnual(onboardingData) {
   
   const transportTotal = roundTripKm * transportFactor * collegeDaysPerYear;
 
-  // --- CALCULATION BLOCK 3.2: ELECTRICITY (BESCOM GRID FACTOR: 0.708 kg/kWh) ---
+  // --- CALCULATION BLOCK 3.2: ELECTRICITY (BESCOM 0.708 or Rooftop Solar 0.045 kg/kWh) ---
   const energyKwhPerMonth = parseFloat(onboardingData.electricityKwh) || 60;
-  const energyFactor = 0.708;
+  const energyFactor = (
+    INDIA_EMISSION_FACTORS.energy[onboardingData.housingType]?.factor ?? 0.708
+  );
   const energyTotal = energyKwhPerMonth * 12 * energyFactor;
 
   // --- CALCULATION BLOCK 3.3: DIET (ANNUALIZED 365 DAYS) ---
@@ -316,28 +286,15 @@ export function calculateBaselineAnnual(onboardingData) {
   ).factor;
   const foodTotal = dietDayFactor * 365;
 
-  // --- CALCULATION BLOCK 3.4: SHOPPING & SUPPLIES (THRIFTING DISCOUNT APPLIED) ---
-  const newGarmentsYear = (parseFloat(onboardingData.clothingItemsPerMonth) || 1) * 12;
-  const isThrift = onboardingData.thriftingPref === 'mostly_thrift';
-  const clothFactor = isThrift ? 0.8 : 7.5;
-  const shoppingTotal = newGarmentsYear * clothFactor + 20;
-
-  // --- CALCULATION BLOCK 3.5: WASTE & RADDI RECYCLING (KABADIWALA DIVERSION) ---
-  const wasteKgWeek = (parseFloat(onboardingData.wasteBagsPerWeek) || 1.5) * 2;
-  const recyclingCredit = onboardingData.recyclesRegularly ? 0.35 : 1.0;
-  const wasteTotal = wasteKgWeek * 52 * 0.60 * recyclingCredit;
-
-  // --- SUMMATION & RETURN ---
-  const total = Math.round(transportTotal + energyTotal + foodTotal + shoppingTotal + wasteTotal);
+  // --- SUMMATION & RETURN (CORE 3 CATEGORIES: TRANSPORT + ENERGY + FOOD) ---
+  const total = Math.round(transportTotal + energyTotal + foodTotal);
 
   return {
     total,
     breakdown: {
       transport: Math.round(transportTotal),
       energy: Math.round(energyTotal),
-      food: Math.round(foodTotal),
-      shopping: Math.round(shoppingTotal),
-      waste: Math.round(wasteTotal)
+      food: Math.round(foodTotal)
     }
   };
 }
@@ -362,14 +319,14 @@ export function getTreeEquivalents(kgCO2) {
 // ============================================================================
 /**
  * FUNCTION: getStudentBenchmarkComparison
- * PURPOSE: Evaluates user footprint against the BMSCE student body average
- *          benchmark of 1,750 kg CO2e / year.
+ * PURPOSE: Evaluates user footprint against the Bengaluru student average
+ *          benchmark of 1,620 kg CO2e / year (Transport + Energy + Food).
  * PARAMETERS:
  *   - totalAnnualKg (number): Student's total computed annual footprint.
  * RETURNS: (object) Benchmark delta, percentage difference, and status.
  */
 export function getStudentBenchmarkComparison(totalAnnualKg) {
-  const bmsceStudentAvg = 1750;
+  const bmsceStudentAvg = 1620;
   const diff = totalAnnualKg - bmsceStudentAvg;
   const percentDiff = Math.round((Math.abs(diff) / bmsceStudentAvg) * 100);
   return {

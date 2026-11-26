@@ -130,9 +130,7 @@ export default function ActivitiesPage() {
     let unit = 'km';
     let qty = 16;
     if (cat === 'food') { sub = 'pure_veg'; unit = 'day'; qty = 1; }
-    if (cat === 'energy') { sub = 'hostel_room'; unit = 'kWh'; qty = 15; }
-    if (cat === 'shopping') { sub = 'thrift_clothes'; unit = 'item'; qty = 1; }
-    if (cat === 'waste') { sub = 'kabadiwala_recycled'; unit = 'kg'; qty = 3; }
+    if (cat === 'energy') { sub = 'family_home'; unit = 'kWh'; qty = 15; }
 
     setForm((prev) => ({
       ...prev,
@@ -296,10 +294,8 @@ export default function ActivitiesPage() {
             >
               <option value="all">All Categories</option>
               <option value="transport">Transportation / Commute</option>
-              <option value="food">Hostel Mess & Food</option>
-              <option value="energy">Electricity (CEA)</option>
-              <option value="shopping">Clothing & Notes</option>
-              <option value="waste">Kabadiwala & Waste</option>
+              <option value="food">Meals (Home / Canteen)</option>
+              <option value="energy">Electricity (CEA / BESCOM)</option>
             </select>
           </div>
 
@@ -441,10 +437,8 @@ export default function ActivitiesPage() {
                   className="form-select"
                 >
                   <option value="transport">Transportation / Travel</option>
-                  <option value="food">Hostel Mess & Canteen</option>
-                  <option value="energy">Hostel / PG Electricity</option>
-                  <option value="shopping">Clothing & Notes</option>
-                  <option value="waste">Kabadiwala & Recycling</option>
+                  <option value="food">Meals (Home / Canteen)</option>
+                  <option value="energy">Electricity (Home / Hostel)</option>
                 </select>
               </div>
 
@@ -483,25 +477,12 @@ export default function ActivitiesPage() {
                   )}
                   {form.category === 'energy' && (
                     <>
+                      <option value="family_home">Family Home BESCOM (0.708 kg/kWh)</option>
+                      <option value="family_home_solar">Family Home Solar (0.045 kg/kWh)</option>
                       <option value="hostel_room">College Hostel Room (0.708 kg/kWh)</option>
                       <option value="hostel_ac_room">Hostel AC Room (0.708 kg/kWh)</option>
                       <option value="pg_sharing">PG Room Shared (0.708 kg/kWh)</option>
                       <option value="rooftop_solar">Campus Solar (0.045 kg/kWh)</option>
-                    </>
-                  )}
-                  {form.category === 'shopping' && (
-                    <>
-                      <option value="thrift_clothes">Thrifted / Secondhand Clothes (0.8 kg/item)</option>
-                      <option value="clothing_desi">New Kurta / Cotton Shirt (7.5 kg/item)</option>
-                      <option value="books_photocopy">Notes & Standard Textbooks (1.0 kg/bundle)</option>
-                      <option value="electronics">Mobile / Electronics Accessory (68.0 kg/item)</option>
-                    </>
-                  )}
-                  {form.category === 'waste' && (
-                    <>
-                      <option value="kabadiwala_recycled">Sorted to Kabadiwala (0.05 kg/kg)</option>
-                      <option value="hostel_compost">Mess Wet Waste Composted (0.035 kg/kg)</option>
-                      <option value="municipal_dump">Municipal Landfill Dump (0.60 kg/kg)</option>
                     </>
                   )}
                 </select>

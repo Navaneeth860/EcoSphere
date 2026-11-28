@@ -18,13 +18,12 @@ import { INDIA_EMISSION_FACTORS } from '../services/carbonEngine';
 import StatusBadge from '../components/ui/StatusBadge';
 
 export default function LandingPage() {
-  const [goingKm, setGoingKm] = useState(7.5);
-  const [comingKm, setComingKm] = useState(7.5);
+  const [oneWayKm, setOneWayKm] = useState(7.5);
   const [commuteDays] = useState(5);
   const [commuteMode, setCommuteMode] = useState('metro');
   const [dietChoice, setDietChoice] = useState('pure_veg');
 
-  const roundTripKm = Number(goingKm) + Number(comingKm);
+  const roundTripKm = Number(oneWayKm) * 2;
   const transportFactor = INDIA_EMISSION_FACTORS.transport[commuteMode]?.factor || 0.0125;
   const annualCommuteKg = roundTripKm * transportFactor * (commuteDays * 36);
   const annualDietKg = (INDIA_EMISSION_FACTORS.food[dietChoice]?.factor || 1.7) * 365;
@@ -173,48 +172,27 @@ export default function LandingPage() {
                     </div>
                   </div>
 
-                  {/* Going and Coming Distance Sliders */}
+                  {/* One-Way Distance Slider (Round-trip = 2x) */}
                   <div style={{ backgroundColor: 'var(--bg-surface)', padding: '0.875rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
-                      <ArrowRightLeft size={14} color="var(--accent-primary)" /> Daily Commute Distances (Going & Coming)
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem' }}>
+                        <ArrowRightLeft size={14} color="var(--accent-primary)" /> One-Way Distance to College
+                      </span>
+                      <strong className="tabular-nums" style={{ color: 'var(--accent-primary)' }}>{oneWayKm} km</strong>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                          <span>Going:</span>
-                          <strong className="tabular-nums" style={{ color: 'var(--accent-primary)' }}>{goingKm} km</strong>
-                        </div>
-                        <input
-                          type="range"
-                          min="0.5"
-                          max="25"
-                          step="0.5"
-                          value={goingKm}
-                          onChange={(e) => setGoingKm(Number(e.target.value))}
-                          style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
-                        />
-                      </div>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="25"
+                      step="0.5"
+                      value={oneWayKm}
+                      onChange={(e) => setOneWayKm(Number(e.target.value))}
+                      style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
+                    />
 
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                          <span>Returning:</span>
-                          <strong className="tabular-nums" style={{ color: 'var(--accent-primary)' }}>{comingKm} km</strong>
-                        </div>
-                        <input
-                          type="range"
-                          min="0.5"
-                          max="25"
-                          step="0.5"
-                          value={comingKm}
-                          onChange={(e) => setComingKm(Number(e.target.value))}
-                          style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="tabular-nums" style={{ textAlign: 'right', fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
-                      Round-trip: <strong style={{ color: 'var(--text-primary)' }}>{roundTripKm} km/day</strong>
+                    <div className="tabular-nums" style={{ textAlign: 'right', fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+                      Round-trip (Going + Returning): <strong style={{ color: 'var(--text-primary)' }}>{roundTripKm} km/day</strong>
                     </div>
                   </div>
 

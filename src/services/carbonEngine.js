@@ -256,21 +256,33 @@ export function calculateBaselineAnnual(onboardingData) {
     };
   }
 
-  // --- CALCULATION BLOCK 3.1: COMMUTE (GOING + COMING ASYMMETRIC SPLIT) ---
+  // --- CALCULATION BLOCK 3.1: COMMUTE (MULTI-LEG ONE-WAY × 2 SYMMETRIC ROUND-TRIP) ---
   // Default: 5 days/week * 36 academic weeks = 180 college working days per year
   const daysPerWeek = Math.max(1, Math.min(7, parseInt(onboardingData.commuteDaysPerWeek, 10) || 5));
   const collegeDaysPerYear = daysPerWeek * 36;
-  const goingKm = parseFloat(onboardingData.goingDistanceKm) || parseFloat(onboardingData.commuteDistanceKm) || 7.5;
-  const comingKm = parseFloat(onboardingData.comingDistanceKm) || goingKm;
-  const roundTripKm = goingKm + comingKm;
 
-  const transportFactor = (
-    INDIA_EMISSION_FACTORS.transport[onboardingData.commuteMode] || 
-    INDIA_EMISSION_FACTORS.transport.metro || 
-    INDIA_EMISSION_FACTORS.transport.bus_city
-  ).factor;
-  
-  const transportTotal = roundTripKm * transportFactor * collegeDaysPerYear;
+  let transportTotal = 0;
+  if (Array.isArray(onboardingData.commuteLegs) && onboardingData.commuteLegs.length > 0) {
+    // Each one-way leg is doubled (going distance === returning distance)
+    const dailyTransportKg = onboardingData.commuteLegs.reduce((sum, leg) => {
+      const distOneWay = Math.max(0, parseFloat(leg?.distanceKm) || 0);
+      const legFactor = (
+        INDIA_EMISSION_FACTORS.transport[leg?.mode] ||
+        INDIA_EMISSION_FACTORS.transport.metro
+      ).factor;
+      return sum + (distOneWay * 2 * legFactor);
+    }, 0);
+    transportTotal = dailyTransportKg * collegeDaysPerYear;
+  } else {
+    const oneWayKm = parseFloat(onboardingData.goingDistanceKm) || parseFloat(onboardingData.commuteDistanceKm) || 7.5;
+    const roundTripKm = oneWayKm * 2;
+    const transportFactor = (
+      INDIA_EMISSION_FACTORS.transport[onboardingData.commuteMode] || 
+      INDIA_EMISSION_FACTORS.transport.metro || 
+      INDIA_EMISSION_FACTORS.transport.bus_city
+    ).factor;
+    transportTotal = roundTripKm * transportFactor * collegeDaysPerYear;
+  }
 
   // --- CALCULATION BLOCK 3.2: ELECTRICITY (BESCOM 0.708 or Rooftop Solar 0.045 kg/kWh) ---
   const energyKwhPerMonth = parseFloat(onboardingData.electricityKwh) || 60;

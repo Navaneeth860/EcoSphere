@@ -316,7 +316,7 @@ export default function DashboardPage() {
   const handleQuickAddSubmit = (e) => {
     e.preventDefault();
     const finalQuantity = quickCategory === 'transport'
-      ? (Number(quickGoingKm) + Number(quickComingKm))
+      ? Number(quickGoingKm) * 2
       : Number(quickQuantity);
 
     addActivity({
@@ -900,38 +900,27 @@ export default function DashboardPage() {
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
-                      <ArrowRightLeft size={14} color="var(--accent-primary)" /> Commute Distance (Going & Coming)
+                      <ArrowRightLeft size={14} color="var(--accent-primary)" /> One-Way Commute Distance (Round-Trip = ×2)
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                      <div>
-                        <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '0.25rem' }}>
-                          Going to BMSCE (km):
-                        </label>
-                        <input
-                          type="number"
-                          min="0.1"
-                          step="0.1"
-                          value={quickGoingKm}
-                          onChange={(e) => setQuickGoingKm(Number(e.target.value))}
-                          className="form-input"
-                        />
-                      </div>
-                      <div>
-                        <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '0.25rem' }}>
-                          Coming Back (km):
-                        </label>
-                        <input
-                          type="number"
-                          min="0.1"
-                          step="0.1"
-                          value={quickComingKm}
-                          onChange={(e) => setQuickComingKm(Number(e.target.value))}
-                          className="form-input"
-                        />
-                      </div>
+                    <div>
+                      <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '0.25rem' }}>
+                        One-Way Distance (km):
+                      </label>
+                      <input
+                        type="number"
+                        min="0.1"
+                        step="0.1"
+                        value={quickGoingKm}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setQuickGoingKm(val);
+                          setQuickComingKm(val);
+                        }}
+                        className="form-input"
+                      />
                     </div>
                     <div style={{ textAlign: 'right', fontSize: '0.75rem', color: 'var(--accent-primary)', fontWeight: 700, marginTop: '0.4rem' }}>
-                      Round-trip: {Number(quickGoingKm) + Number(quickComingKm)} km
+                      Round-trip (×2): {Number((Number(quickGoingKm) * 2).toFixed(1))} km
                     </div>
                   </div>
                 </>

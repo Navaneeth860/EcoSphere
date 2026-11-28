@@ -18,6 +18,10 @@ export const onboardingSchema = z.object({
   studentType: z.enum(['day_scholar', 'hostel_pg']).optional(),
   householdSize: z.number().int().min(1).max(15).optional(),
   commuteMode: z.string().min(1),
+  commuteLegs: z.array(z.object({
+    mode: z.string().min(1),
+    distanceKm: z.number().min(0).max(200)
+  })).optional(),
   goingDistanceKm: z.number().min(0).max(200),
   comingDistanceKm: z.number().min(0).max(200),
   commuteDaysPerWeek: z.number().int().min(1).max(7),

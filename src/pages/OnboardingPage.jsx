@@ -14,7 +14,9 @@ import {
   Check,
   Sparkles,
   ArrowRightLeft,
-  Info
+  Info,
+  Plus,
+  Trash2
 } from 'lucide-react';
 import { useCarbon } from '../context/CarbonContext';
 import { useAuth } from '../context/AuthContext';
@@ -33,6 +35,7 @@ export default function OnboardingPage() {
     studentType: 'day_scholar',
     householdSize: 4,
     commuteMode: 'metro',
+    commuteLegs: [{ mode: 'metro', distanceKm: 12 }],
     goingDistanceKm: 12,
     comingDistanceKm: 12,
     commuteDaysPerWeek: 5,
@@ -45,26 +48,56 @@ export default function OnboardingPage() {
     setFormData((prev) => ({ ...prev, [key]: value }));
   };
 
+  const syncCommuteFromLegs = (nextLegs) => {
+    const safeLegs = nextLegs.length > 0 ? nextLegs : [{ mode: 'metro', distanceKm: 1 }];
+    const totalOneWay = safeLegs.reduce((sum, l) => sum + (Number(l.distanceKm) || 0), 0);
+    const primaryLeg = safeLegs.reduce((best, l) =>
+      (Number(l.distanceKm) || 0) > (Number(best.distanceKm) || 0) ? l : best,
+      safeLegs[0]
+    );
+    setFormData((prev) => ({
+      ...prev,
+      commuteLegs: safeLegs,
+      commuteMode: primaryLeg.mode,
+      goingDistanceKm: Number(totalOneWay.toFixed(1)),
+      comingDistanceKm: Number(totalOneWay.toFixed(1))
+    }));
+  };
+
   const handleStudentTypeChange = (type) => {
     if (type === 'day_scholar') {
       const share = Math.max(15, Math.round(homeTotalKwh / (formData.householdSize || 4)));
-      setFormData((prev) => ({
-        ...prev,
-        studentType: 'day_scholar',
-        housingType: 'family_home',
-        electricityKwh: share,
-        goingDistanceKm: prev.goingDistanceKm < 3 ? 12 : prev.goingDistanceKm,
-        comingDistanceKm: prev.comingDistanceKm < 3 ? 12 : prev.comingDistanceKm
-      }));
+      setFormData((prev) => {
+        const nextLegs = prev.goingDistanceKm < 3
+          ? [{ mode: prev.commuteMode || 'metro', distanceKm: 12 }]
+          : prev.commuteLegs;
+        const totalOneWay = nextLegs.reduce((s, l) => s + (Number(l.distanceKm) || 0), 0);
+        return {
+          ...prev,
+          studentType: 'day_scholar',
+          housingType: 'family_home',
+          electricityKwh: share,
+          commuteLegs: nextLegs,
+          goingDistanceKm: totalOneWay,
+          comingDistanceKm: totalOneWay
+        };
+      });
     } else {
-      setFormData((prev) => ({
-        ...prev,
-        studentType: 'hostel_pg',
-        housingType: 'hostel_room',
-        electricityKwh: 65,
-        goingDistanceKm: prev.goingDistanceKm > 8 ? 1.5 : prev.goingDistanceKm,
-        comingDistanceKm: prev.comingDistanceKm > 8 ? 1.5 : prev.comingDistanceKm
-      }));
+      setFormData((prev) => {
+        const nextLegs = prev.goingDistanceKm > 8
+          ? [{ mode: prev.commuteMode || 'bicycle', distanceKm: 1.5 }]
+          : prev.commuteLegs;
+        const totalOneWay = nextLegs.reduce((s, l) => s + (Number(l.distanceKm) || 0), 0);
+        return {
+          ...prev,
+          studentType: 'hostel_pg',
+          housingType: 'hostel_room',
+          electricityKwh: 65,
+          commuteLegs: nextLegs,
+          goingDistanceKm: totalOneWay,
+          comingDistanceKm: totalOneWay
+        };
+      });
     }
   };
 
@@ -84,7 +117,8 @@ export default function OnboardingPage() {
     navigate('/dashboard');
   };
 
-  const roundTripDistance = Number(formData.goingDistanceKm) + Number(formData.comingDistanceKm);
+  const oneWayDistance = formData.commuteLegs.reduce((sum, l) => sum + (Number(l.distanceKm) || 0), 0);
+  const roundTripDistance = Number((oneWayDistance * 2).toFixed(1));
 
   return (
     <div
@@ -174,13 +208,18 @@ export default function OnboardingPage() {
                 { id: 'bicycle', label: 'Cycle / Walking', desc: '0.00 kg CO₂ (Cleanest)', Icon: Bike, color: '#22C55E', softBg: 'rgba(34, 197, 94, 0.16)', borderTint: 'rgba(34, 197, 94, 0.38)' },
                 { id: 'car_hatchback_petrol', label: 'Car (Swift/i10/Santro)', desc: '0.127 kg CO₂/km (India GHG)', Icon: Car, color: '#EF4444', softBg: 'rgba(239, 68, 68, 0.16)', borderTint: 'rgba(239, 68, 68, 0.38)' }
               ].map((item) => {
-                const active = formData.commuteMode === item.id;
+                const active = formData.commuteLegs[0]?.mode === item.id;
                 const ModeIcon = item.Icon;
                 return (
                   <button
                     type="button"
                     key={item.id}
-                    onClick={() => update('commuteMode', item.id)}
+                    onClick={() => {
+                      const updated = formData.commuteLegs.map((leg, idx) =>
+                        idx === 0 ? { ...leg, mode: item.id } : leg
+                      );
+                      syncCommuteFromLegs(updated);
+                    }}
                     style={{
                       padding: '0.8rem',
                       borderRadius: 'var(--radius-md)',
@@ -223,46 +262,103 @@ export default function OnboardingPage() {
                 marginBottom: '1rem'
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.875rem', color: 'var(--text-primary)', fontWeight: 700, fontSize: '0.9rem' }}>
-                <ArrowRightLeft size={16} color="var(--accent-primary)" /> Daily Commute Distances (Going & Coming)
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.875rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-primary)', fontWeight: 700, fontSize: '0.9rem' }}>
+                  <ArrowRightLeft size={16} color="var(--accent-primary)" /> One-Way Commute Legs (Return = Same × 2)
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    syncCommuteFromLegs([...formData.commuteLegs, { mode: 'bus_city', distanceKm: 2 }])
+                  }
+                  className="btn-soft"
+                  style={{ padding: '0.3rem 0.65rem', fontSize: '0.75rem' }}
+                >
+                  <Plus size={14} /> Add Transport Leg
+                </button>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem' }}>
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
-                    <span>Going to College:</span>
-                    <strong className="tabular-nums" style={{ color: 'var(--accent-primary)' }}>{formData.goingDistanceKm} km</strong>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                {formData.commuteLegs.map((leg, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 1.5fr) minmax(90px, 0.7fr) auto',
+                      gap: '0.625rem',
+                      alignItems: 'end',
+                      padding: '0.65rem',
+                      borderRadius: 'var(--radius-sm)',
+                      backgroundColor: 'var(--bg-card)',
+                      border: '1px solid var(--border-color)'
+                    }}
+                  >
+                    <div>
+                      <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.25rem' }}>
+                        Leg {idx + 1} Mode
+                      </label>
+                      <select
+                        value={leg.mode}
+                        onChange={(e) => {
+                          const next = formData.commuteLegs.map((item, i) =>
+                            i === idx ? { ...item, mode: e.target.value } : item
+                          );
+                          syncCommuteFromLegs(next);
+                        }}
+                        className="form-select"
+                        style={{ padding: '0.45rem 0.65rem', fontSize: '0.8125rem' }}
+                      >
+                        <option value="metro">Namma Metro (0.0125 kg/km)</option>
+                        <option value="bus_city">BMTC City Bus (0.0152 kg/km)</option>
+                        <option value="ev_scooter">Electric Scooter (0.012 kg/km)</option>
+                        <option value="scooter_petrol">Petrol Scooter (0.0368 kg/km)</option>
+                        <option value="bike_100cc">Motorcycle 100cc (0.0358 kg/km)</option>
+                        <option value="bike_bullet">Bullet 350cc (0.0597 kg/km)</option>
+                        <option value="auto_cng">Auto Rickshaw (0.1077 kg/km)</option>
+                        <option value="bicycle">Cycle / Walking (0.00 kg/km)</option>
+                        <option value="car_hatchback_petrol">Car Petrol (0.127 kg/km)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.25rem' }}>
+                        One-Way (km)
+                      </label>
+                      <input
+                        type="number"
+                        min="0.1"
+                        max="60"
+                        step="0.5"
+                        value={leg.distanceKm}
+                        onChange={(e) => {
+                          const dist = Math.max(0.1, Number(e.target.value) || 0.1);
+                          const next = formData.commuteLegs.map((item, i) =>
+                            i === idx ? { ...item, distanceKm: dist } : item
+                          );
+                          syncCommuteFromLegs(next);
+                        }}
+                        className="form-input"
+                        style={{ padding: '0.45rem 0.65rem', fontSize: '0.8125rem' }}
+                      />
+                    </div>
+                    {formData.commuteLegs.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => syncCommuteFromLegs(formData.commuteLegs.filter((_, i) => i !== idx))}
+                        className="icon-btn"
+                        aria-label={`Remove leg ${idx + 1}`}
+                        style={{ color: 'var(--waste-color)' }}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    ) : (
+                      <div style={{ width: '2rem' }} />
+                    )}
                   </div>
-                  <input
-                    type="range"
-                    min="0.5"
-                    max="40"
-                    step="0.5"
-                    value={formData.goingDistanceKm}
-                    onChange={(e) => update('goingDistanceKm', Number(e.target.value))}
-                    style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
-                  />
-                </div>
-
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
-                    <span>Coming Back:</span>
-                    <strong className="tabular-nums" style={{ color: 'var(--accent-primary)' }}>{formData.comingDistanceKm} km</strong>
-                  </div>
-                  <input
-                    type="range"
-                    min="0.5"
-                    max="40"
-                    step="0.5"
-                    value={formData.comingDistanceKm}
-                    onChange={(e) => update('comingDistanceKm', Number(e.target.value))}
-                    style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
-                  />
-                </div>
+                ))}
               </div>
 
               <div className="tabular-nums" style={{ marginTop: '0.75rem', fontSize: '0.8125rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border-color)', paddingTop: '0.65rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <span>Total Round-Trip: <strong style={{ color: 'var(--text-primary)' }}>{roundTripDistance} km / day</strong></span>
+                <span>One-Way: <strong style={{ color: 'var(--text-primary)' }}>{oneWayDistance.toFixed(1)} km</strong> • Round-Trip (×2): <strong style={{ color: 'var(--accent-primary)' }}>{roundTripDistance} km / day</strong></span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                   <span>College days/week:</span>
                   {[5, 6].map((d) => (

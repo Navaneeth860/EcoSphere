@@ -49,6 +49,7 @@ export async function saveOnboarding(req, res, next) {
     const userId = req.user.id;
     const {
       commuteMode = 'metro',
+      commuteLegs = null,
       goingDistanceKm = 8,
       comingDistanceKm = 8,
       commuteDaysPerWeek = 5,
@@ -66,8 +67,17 @@ export async function saveOnboarding(req, res, next) {
     const comingKm = parseFloat(comingDistanceKm);
     const daysPerWeek = parseInt(commuteDaysPerWeek, 10);
     const collegeDaysPerYear = daysPerWeek * 36; // 180 college working days per year for 5-day week
-    const factorTransport = COMMUTE_FACTORS[commuteMode] ?? 0.0125;
-    const dailyTransportKg = (goingKm + comingKm) * factorTransport;
+    let dailyTransportKg = 0;
+    if (Array.isArray(commuteLegs) && commuteLegs.length > 0) {
+      dailyTransportKg = commuteLegs.reduce((sum, leg) => {
+        const distOneWay = Math.max(0, parseFloat(leg?.distanceKm) || 0);
+        const legFactor = COMMUTE_FACTORS[leg?.mode] ?? 0.0125;
+        return sum + (distOneWay * 2 * legFactor);
+      }, 0);
+    } else {
+      const factorTransport = COMMUTE_FACTORS[commuteMode] ?? 0.0125;
+      dailyTransportKg = (goingKm * 2) * factorTransport;
+    }
     const baselineTransportKg = parseFloat((dailyTransportKg * collegeDaysPerYear).toFixed(2));
 
     const kwhMonthly = parseFloat(electricityKwh);

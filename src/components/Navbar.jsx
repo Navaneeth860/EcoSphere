@@ -37,7 +37,7 @@ export default function Navbar() {
     dbConnected: false,
     geminiConnected: false,
     dbDetail: "Checking database...",
-    geminiDetail: "Checking Gemini AI...",
+    geminiDetail: "Checking Groq AI...",
     backendOnline: false,
   });
 
@@ -59,8 +59,8 @@ export default function Navbar() {
             ? `Supabase PostgreSQL connected (${data.database.latencyMs ?? 0}ms)`
             : `Database offline: ${data?.database?.error || "unreachable"}`,
           geminiDetail: aiOk
-            ? `Gemini AI connected (${data?.gemini?.model || "active"})`
-            : `Gemini AI offline: ${data?.gemini?.reason || "not configured"}`,
+            ? `Groq AI connected (${data?.gemini?.model || "active"})`
+            : `Groq AI offline: ${data?.gemini?.reason || "not configured"}`,
         });
       } catch {
         if (!active) return;
@@ -592,7 +592,7 @@ export default function Navbar() {
                   systemStatus.geminiConnected ? "status-dot--live" : "status-dot--off"
                 }`}
               />
-              {systemStatus.geminiConnected ? "Gemini AI" : "AI Offline"}
+              {systemStatus.geminiConnected ? "Groq AI" : "AI Offline"}
             </Link>
           </div>
         </div>

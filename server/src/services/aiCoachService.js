@@ -20,24 +20,36 @@
  * ============================================================================
  */
 
+const GROQ_MODELS = [
+  'openai/gpt-oss-120b',
+  'openai/gpt-oss-20b',
+  'qwen/qwen3.8-27b'
+];
+
 const GEMINI_MODELS = [
   'gemini-3.8-flash',
   'gemini-3.5-flash',
   'gemini-flash-lite-latest'
 ];
 
+function cleanKey(raw) {
+  return raw ? String(raw).trim().replace(/^['"]|['"]$/g, '') : '';
+}
+
 let cachedGeminiHealth = null;
 let cachedGeminiCheckedAt = 0;
 const GEMINI_HEALTH_TTL_MS = 60_000;
 
 export async function checkGeminiHealth(forceRefresh = false) {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
+  const groqKey = cleanKey(process.env.GROQ_API_KEY);
+  const geminiKey = cleanKey(process.env.GEMINI_API_KEY);
+
+  if (!groqKey && !geminiKey) {
     return {
       connected: false,
       configured: false,
       model: null,
-      reason: 'GEMINI_API_KEY is not set in server/.env'
+      reason: 'GROQ_API_KEY is not set in server/.env'
     };
   }
 
@@ -46,9 +58,45 @@ export async function checkGeminiHealth(forceRefresh = false) {
     return cachedGeminiHealth;
   }
 
+  if (groqKey) {
+    try {
+      const res = await fetch('https://api.groq.com/openai/v1/models', {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${groqKey}` },
+        signal: AbortSignal.timeout(4000)
+      });
+
+      if (res.ok) {
+        cachedGeminiHealth = {
+          connected: true,
+          configured: true,
+          model: GROQ_MODELS[0],
+          reason: 'Groq API key verified'
+        };
+      } else {
+        cachedGeminiHealth = {
+          connected: false,
+          configured: true,
+          model: GROQ_MODELS[0],
+          reason: `Groq API returned HTTP ${res.status}`
+        };
+      }
+    } catch (err) {
+      cachedGeminiHealth = {
+        connected: false,
+        configured: true,
+        model: GROQ_MODELS[0],
+        reason: err?.message || 'Unable to reach Groq API'
+      };
+    }
+
+    cachedGeminiCheckedAt = now;
+    return cachedGeminiHealth;
+  }
+
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}&pageSize=1`,
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(geminiKey)}&pageSize=1`,
       { method: 'GET', signal: AbortSignal.timeout(4000) }
     );
 
@@ -115,16 +163,75 @@ Respond concisely (max 4-5 sentences or bullet points), reference the student's 
 // ============================================================================
 // SERVICE: CALL GEMINI FLASH WITH STRUCTURED JSON OUTPUT & MODEL FALLBACK
 // ============================================================================
+function parseCoachJson(rawText, model, defaultTag) {
+  if (!rawText) return null;
+  const parsed = JSON.parse(rawText);
+  if (!parsed?.answer) return null;
+
+  return {
+    model,
+    answer: String(parsed.answer).trim(),
+    estimatedSavings: String(parsed.estimatedSavings || '100+ kg CO2e/year'),
+    tags: Array.isArray(parsed.tags) && parsed.tags.length > 0
+      ? parsed.tags.slice(0, 4).map(String)
+      : [defaultTag, 'BMSCE Bengaluru']
+  };
+}
+
 export async function askGeminiCoach(query, telemetry, apiKeyOverride) {
-  const apiKey = apiKeyOverride !== undefined ? apiKeyOverride : process.env.GEMINI_API_KEY;
-  if (!apiKey || !apiKey.trim()) {
+  const overrideKey = apiKeyOverride !== undefined ? cleanKey(apiKeyOverride) : null;
+  const groqKey = overrideKey !== null
+    ? (overrideKey.startsWith('gsk_') ? overrideKey : '')
+    : cleanKey(process.env.GROQ_API_KEY);
+
+  if (groqKey) {
+    for (const model of GROQ_MODELS) {
+      try {
+        const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${groqKey}`
+          },
+          signal: AbortSignal.timeout(20000),
+          body: JSON.stringify({
+            model,
+            messages: [
+              { role: 'system', content: buildSystemPrompt(telemetry) },
+              { role: 'user', content: query }
+            ],
+            temperature: 0.4,
+            max_tokens: 450,
+            response_format: { type: 'json_object' }
+          })
+        });
+
+        if (!response.ok) {
+          const errText = await response.text().catch(() => '');
+          console.warn(`⚠️ Groq (${model}) HTTP ${response.status}:`, errText.slice(0, 160));
+          continue;
+        }
+
+        const payload = await response.json();
+        const rawText = payload?.choices?.[0]?.message?.content;
+        const result = parseCoachJson(rawText, model, 'Groq AI');
+        if (result) return result;
+      } catch (err) {
+        console.warn(`⚠️ Groq (${model}) error:`, err.message);
+      }
+    }
+    return null;
+  }
+
+  const apiKey = overrideKey !== null ? overrideKey : cleanKey(process.env.GEMINI_API_KEY);
+  if (!apiKey) {
     return null;
   }
 
   for (const model of GEMINI_MODELS) {
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-      const response = await fetch(`${endpoint}?key=${encodeURIComponent(apiKey.trim())}`, {
+      const response = await fetch(`${endpoint}?key=${encodeURIComponent(apiKey)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(20000),
@@ -154,19 +261,8 @@ export async function askGeminiCoach(query, telemetry, apiKeyOverride) {
 
       const payload = await response.json();
       const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) continue;
-
-      const parsed = JSON.parse(rawText);
-      if (!parsed?.answer) continue;
-
-      return {
-        model,
-        answer: String(parsed.answer).trim(),
-        estimatedSavings: String(parsed.estimatedSavings || '100+ kg CO2e/year'),
-        tags: Array.isArray(parsed.tags) && parsed.tags.length > 0
-          ? parsed.tags.slice(0, 4).map(String)
-          : ['Gemini AI', 'BMSCE Bengaluru']
-      };
+      const result = parseCoachJson(rawText, model, 'Gemini AI');
+      if (result) return result;
     } catch (err) {
       console.warn(`⚠️ Gemini (${model}) error:`, err.message);
     }

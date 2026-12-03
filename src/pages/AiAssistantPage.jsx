@@ -197,10 +197,10 @@ export default function AiAssistantPage() {
 
             <StatusBadge variant={aiEngineStatus === 'fallback' ? 'amber' : 'emerald'}>
               {aiEngineStatus === 'gemini'
-                ? 'Powered by Gemini AI'
+                ? 'Powered by Groq AI'
                 : aiEngineStatus === 'fallback'
                   ? 'Offline Coach'
-                  : 'Gemini AI Ready'}
+                  : 'Groq AI Ready'}
             </StatusBadge>
           </div>
 

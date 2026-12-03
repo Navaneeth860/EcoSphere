@@ -102,7 +102,7 @@ export default function DatabaseLiveModal({ isOpen, onClose }) {
               Database &amp; AI Status
             </h2>
             <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
-              Live connection status between EcoSphere, Supabase PostgreSQL, and Gemini AI.
+              Live connection status between EcoSphere, Supabase PostgreSQL, and Groq AI.
             </p>
           </div>
           <button type="button" onClick={onClose} className="icon-btn" aria-label="Close">
@@ -144,7 +144,7 @@ export default function DatabaseLiveModal({ isOpen, onClose }) {
           </div>
 
           <div style={{ padding: '0.875rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase' }}>Gemini AI Engine</div>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase' }}>Groq AI Engine</div>
             <div style={{ fontSize: '1rem', fontWeight: 800, color: geminiStatus?.connected ? 'var(--accent-primary)' : 'var(--waste-color)', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <span className={`status-dot ${geminiStatus?.connected ? 'status-dot--live' : 'status-dot--off'}`} />
               {geminiStatus?.connected ? 'Connected' : 'Disconnected'}

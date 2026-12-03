@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
+import { API_ORIGIN } from "../services/api";
 import DatabaseLiveModal from "./DatabaseLiveModal";
 
 export default function Navbar() {
@@ -44,7 +45,7 @@ export default function Navbar() {
     let active = true;
     const fetchHealth = async () => {
       try {
-        const res = await fetch("http://localhost:5000/api/health");
+        const res = await fetch(`${API_ORIGIN}/api/health`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (!active) return;

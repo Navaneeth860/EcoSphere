@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CheckCircle2, RefreshCw, Plus, Zap, X } from 'lucide-react';
 import StatusBadge from './ui/StatusBadge';
+import { API_ORIGIN } from '../services/api';
 
 export default function DatabaseLiveModal({ isOpen, onClose }) {
   const [status, setStatus] = useState(null);
@@ -16,9 +17,9 @@ export default function DatabaseLiveModal({ isOpen, onClose }) {
     setLoading(true);
     try {
       const [healthRes, dbRes, recordsRes] = await Promise.all([
-        fetch('http://localhost:5000/api/health?refresh=1').catch(() => null),
-        fetch('http://localhost:5000/api/db-status').catch(() => null),
-        fetch('http://localhost:5000/api/demo-activities').catch(() => null)
+        fetch(`${API_ORIGIN}/api/health?refresh=1`).catch(() => null),
+        fetch(`${API_ORIGIN}/api/db-status`).catch(() => null),
+        fetch(`${API_ORIGIN}/api/demo-activities`).catch(() => null)
       ]);
 
       if (healthRes?.ok) {
@@ -54,7 +55,7 @@ export default function DatabaseLiveModal({ isOpen, onClose }) {
     e.preventDefault();
     setWriting(true);
     try {
-      const res = await fetch('http://localhost:5000/api/demo-activities', {
+      const res = await fetch(`${API_ORIGIN}/api/demo-activities`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

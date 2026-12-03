@@ -20,7 +20,7 @@ const OnboardingPage = lazy(() => import('./pages/OnboardingPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const ActivitiesPage = lazy(() => import('./pages/ActivitiesPage'));
 const SimulatorPage = lazy(() => import('./pages/SimulatorPage'));
-const AiAssistantPage = lazy(() => import('./pages/AIAssistantPage'));
+const AiAssistantPage = lazy(() => import('./pages/AiAssistantPage'));
 const GoalsPage = lazy(() => import('./pages/GoalsPage'));
 const CollegesPage = lazy(() => import('./pages/CollegesPage'));
 

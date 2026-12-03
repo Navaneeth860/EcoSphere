@@ -29,16 +29,38 @@
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
 export const API_ORIGIN = API_BASE.replace(/\/api\/v1\/?$/, '');
 
+const TOKEN_STORAGE_KEY = 'ecosphere_jwt_token';
+
+function getStoredToken() {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(TOKEN_STORAGE_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
+function setStoredToken(token) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
 // ============================================================================
 // BASE REQUEST DISPATCHER (FETCH WRAPPER)
 // ============================================================================
 async function request(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
+  const token = getStoredToken();
   const config = {
     ...options,
-    credentials: 'include', // Automatically send and receive HttpOnly cookies across local ports
+    credentials: 'include', // Send HttpOnly cookies when allowed; Bearer header handles cross-site Vercel -> Render
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers
     }
   };
@@ -71,17 +93,29 @@ export const api = {
 
   // --- SUBMODULE 1: AUTHENTICATION SERVICES ---
   auth: {
-    login: (email, password) => request('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password })
-    }),
-    register: (userData) => request('/auth/register', {
-      method: 'POST',
-      body: JSON.stringify(userData)
-    }),
-    logout: () => request('/auth/logout', {
-      method: 'POST'
-    }),
+    login: async (email, password) => {
+      const res = await request('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password })
+      });
+      if (res?.token) setStoredToken(res.token);
+      return res;
+    },
+    register: async (userData) => {
+      const res = await request('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(userData)
+      });
+      if (res?.token) setStoredToken(res.token);
+      return res;
+    },
+    logout: async () => {
+      try {
+        return await request('/auth/logout', { method: 'POST' });
+      } finally {
+        setStoredToken(null);
+      }
+    },
     me: () => request('/auth/me', {
       method: 'GET'
     })

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { CheckCircle2, RefreshCw, Plus, Zap, X } from 'lucide-react';
 import StatusBadge from './ui/StatusBadge';
 import { API_ORIGIN } from '../services/api';
@@ -79,8 +80,17 @@ export default function DatabaseLiveModal({ isOpen, onClose }) {
 
   if (!isOpen) return null;
 
-  return (
-    <div className="modal-backdrop" style={{ zIndex: 9999 }} role="dialog" aria-modal="true" aria-label="Database & AI Status">
+  return createPortal(
+    <div
+      className="modal-backdrop"
+      style={{ zIndex: 9999 }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Database & AI Status"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div
         className="card"
         style={{
@@ -282,6 +292,7 @@ export default function DatabaseLiveModal({ isOpen, onClose }) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
